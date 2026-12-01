@@ -1,3 +1,5 @@
+import { PitchDetector } from 'pitchy'
+
 const noteNames = [
   'C',
   'C#',
@@ -87,6 +89,28 @@ export interface TunerStabilityOptions {
   minimumReadings?: number
   switchReadings?: number
 }
+
+export interface TunerTrackingOptions {
+  attackConfidence?: number
+  sustainConfidence?: number
+  releaseSeconds?: number
+  attackReadings?: number
+  switchReadings?: number
+}
+
+export interface TunerTrackingSnapshot {
+  reading: TunerReading | null
+  level: number
+  gateOpen: boolean
+  noiseFloor: number
+}
+
+interface TunerDetectorRuntime {
+  detector: PitchDetector<Float32Array>
+  samples: Float32Array
+}
+
+const tunerDetectorRuntimes = new Map<number, TunerDetectorRuntime>()
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value))
@@ -244,9 +268,13 @@ export function stabilizeTunerReadings(
     forcedMidi ??
     candidates[0]?.[0] ??
     previous?.midi
-  const selected = selectedMidi === undefined
+  const groupedSelection = selectedMidi === undefined
     ? []
     : (groups.get(selectedMidi) ?? [])
+  const selected =
+    forcedMidi === undefined
+      ? groupedSelection
+      : switchingTail.filter((reading) => reading.midi === forcedMidi)
   if (selected.length < minimumReadings) return previous ?? null
 
   const latest = selected.at(-1)!
@@ -260,35 +288,55 @@ export function stabilizeTunerReadings(
     recent.length >= 4 &&
     Math.abs(frequencyDistanceCents(latest.frequency, medianFrequency)) >
       deviationLimit
-  const measuredFrequency = latestIsOutlier
-    ? medianFrequency
-    : latest.frequency
+  const trend = selected.slice(-3)
+  const trendSteps = trend.slice(1).map((reading, index) =>
+    frequencyDistanceCents(
+      reading.frequency,
+      trend[index].frequency,
+    ),
+  )
+  const coherentTrend =
+    trendSteps.length === 2 &&
+    trendSteps.every(
+      (step) => Math.abs(step) >= 0.35 && Math.abs(step) <= 12,
+    ) &&
+    Math.sign(trendSteps[0]) === Math.sign(trendSteps[1])
+  const measuredFrequency =
+    !latestIsOutlier && coherentTrend
+      ? latest.frequency
+      : medianFrequency
   const frequency =
     previous?.midi === selectedMidi
       ? (() => {
           const delta = Math.abs(
             frequencyDistanceCents(measuredFrequency, previous.frequency),
           )
-          const trend = selected.slice(-3)
-          const trendSteps = trend.slice(1).map((reading, index) =>
-            frequencyDistanceCents(
-              reading.frequency,
-              trend[index].frequency,
-            ),
+          const recentPeakLevel = Math.max(
+            ...recent.map((reading) => reading.level),
           )
-          const coherentTrend =
-            trendSteps.length === 2 &&
-            trendSteps.every((step) => Math.abs(step) <= 12) &&
-            Math.sign(trendSteps[0]) === Math.sign(trendSteps[1])
-          const response = latestIsOutlier
-            ? 0.24
+          const levelRatio =
+            recentPeakLevel > 0
+              ? clamp(latest.level / recentPeakLevel, 0.08, 1)
+              : 1
+          const confidenceRatio = clamp(
+            (latest.confidence - minimumConfidence) /
+              Math.max(0.05, 1 - minimumConfidence),
+            0.35,
+            1,
+          )
+          const baseResponse = latestIsOutlier
+            ? 0.08
             : coherentTrend
-              ? 0.82
+              ? 0.56
               : delta <= 1.5
-                ? 0.48
+                ? 0.16
                 : delta <= 5
-                  ? 0.68
-                  : 0.78
+                  ? 0.24
+                  : 0.36
+          const response =
+            baseResponse *
+            (0.5 + 0.5 * Math.sqrt(levelRatio)) *
+            (0.7 + 0.3 * confidenceRatio)
           return (
             previous.frequency *
             (measuredFrequency / previous.frequency) ** response
@@ -302,6 +350,124 @@ export function stabilizeTunerReadings(
     ),
     level: latest.level,
   })
+}
+
+export class TunerSignalTracker {
+  private history: TunerReading[] = []
+  private stableReading: TunerReading | null = null
+  private gateOpen = false
+  private noiseFloor = 0.00003
+  private lastVoicedAt = 0
+  private smoothedLevel = 0
+
+  constructor(private readonly options: TunerTrackingOptions = {}) {}
+
+  reset(): void {
+    this.history = []
+    this.stableReading = null
+    this.gateOpen = false
+    this.noiseFloor = 0.00003
+    this.lastVoicedAt = 0
+    this.smoothedLevel = 0
+  }
+
+  update(
+    detectedReading: TunerReading | null,
+    rawLevel: number,
+    now: number,
+  ): TunerTrackingSnapshot {
+    const level =
+      Number.isFinite(rawLevel) && rawLevel > 0
+        ? rawLevel
+        : 0
+    this.smoothedLevel =
+      level >= this.smoothedLevel
+        ? this.smoothedLevel * 0.2 + level * 0.8
+        : this.smoothedLevel * 0.82 + level * 0.18
+    if (this.smoothedLevel < 0.00001) this.smoothedLevel = 0
+
+    const wasOpen = this.gateOpen
+    const attackFloor = Math.max(0.00006, this.noiseFloor * 1.9)
+    const sustainFloor = Math.max(0.00004, this.noiseFloor * 1.08)
+    const confidenceFloor = wasOpen
+      ? this.options.sustainConfidence ?? 0.6
+      : this.options.attackConfidence ?? 0.82
+    const reliableReading =
+      detectedReading &&
+      detectedReading.confidence >= confidenceFloor &&
+      level >= (wasOpen ? sustainFloor : attackFloor)
+        ? detectedReading
+        : null
+
+    if (reliableReading && !wasOpen) {
+      const attackReadings = Math.max(
+        2,
+        this.options.attackReadings ?? 2,
+      )
+      const previousCandidate = this.history.at(-1)
+      this.history =
+        previousCandidate?.midi === reliableReading.midi
+          ? [...this.history, reliableReading].slice(
+              -attackReadings,
+            )
+          : [reliableReading]
+      const acquired = stabilizeTunerReadings(
+        this.history,
+        null,
+        {
+          minimumConfidence: this.options.attackConfidence ?? 0.82,
+          minimumReadings: attackReadings,
+          switchReadings: attackReadings,
+        },
+      )
+      if (acquired) {
+        this.gateOpen = true
+        this.stableReading = acquired
+        this.lastVoicedAt = now
+      }
+    } else if (reliableReading) {
+      this.lastVoicedAt = now
+      this.history = [...this.history, reliableReading].slice(-10)
+      this.stableReading = stabilizeTunerReadings(
+        this.history,
+        this.stableReading,
+        {
+          minimumConfidence: this.options.sustainConfidence ?? 0.6,
+          minimumReadings: 2,
+          switchReadings: Math.max(
+            3,
+            this.options.switchReadings ?? 3,
+          ),
+        },
+      )
+    } else if (!wasOpen) {
+      this.history = []
+      this.noiseFloor = Math.max(
+        0.00002,
+        Math.min(
+          0.004,
+          this.noiseFloor * 0.94 + level * 0.06,
+        ),
+      )
+    }
+
+    const releaseSeconds = this.options.releaseSeconds ?? 1.1
+    if (
+      this.gateOpen &&
+      now - this.lastVoicedAt >= releaseSeconds
+    ) {
+      this.gateOpen = false
+      this.history = []
+      this.stableReading = null
+    }
+
+    return {
+      reading: this.stableReading,
+      level: this.smoothedLevel,
+      gateOpen: this.gateOpen,
+      noiseFloor: this.noiseFloor,
+    }
+  }
 }
 
 export function detectFundamentalFrequency(
@@ -481,17 +647,137 @@ export function detectTunerFrequency(
   const targetFrequencies = targetMidis
     .filter(Number.isInteger)
     .map(midiFrequency)
-  if (targetFrequencies.length === 0) return null
-  const rangeMargin = 2 ** (480 / 1200)
-  return detectFundamentalFrequency(
-    input,
-    sampleRate,
-    Math.min(...targetFrequencies) / rangeMargin,
-    Math.max(...targetFrequencies) * rangeMargin,
-    targetFrequencies,
-    0.00018,
-    420,
+  if (
+    targetFrequencies.length === 0 ||
+    input.length < 512 ||
+    !Number.isFinite(sampleRate) ||
+    sampleRate <= 0
+  ) {
+    return null
+  }
+
+  const minimumFrequency = Math.min(...targetFrequencies)
+  const requiredSamples = (sampleRate * 6) / minimumFrequency
+  const desiredWindow = 2 ** Math.ceil(Math.log2(requiredSamples))
+  const maximumWindow = 2 ** Math.floor(Math.log2(input.length))
+  const windowSize = Math.max(
+    512,
+    Math.min(8192, maximumWindow, Math.max(2048, desiredWindow)),
   )
+  let runtime = tunerDetectorRuntimes.get(windowSize)
+  if (!runtime) {
+    const detector = PitchDetector.forFloat32Array(windowSize)
+    detector.clarityThreshold = 0.82
+    detector.minVolumeAbsolute = 0
+    runtime = {
+      detector,
+      samples: new Float32Array(windowSize),
+    }
+    tunerDetectorRuntimes.set(windowSize, runtime)
+  }
+
+  const offset = input.length - windowSize
+  let mean = 0
+  for (let index = 0; index < windowSize; index += 1) {
+    mean += input[offset + index]
+  }
+  mean /= windowSize
+  let energy = 0
+  for (let index = 0; index < windowSize; index += 1) {
+    const sample = input[offset + index] - mean
+    runtime.samples[index] = sample
+    energy += sample * sample
+  }
+  const level = Math.sqrt(energy / windowSize)
+  if (level < 0.00006) return null
+
+  const [detectedFrequency, clarity] = runtime.detector.findPitch(
+    runtime.samples,
+    sampleRate,
+  )
+  if (
+    !Number.isFinite(detectedFrequency) ||
+    detectedFrequency <= 0 ||
+    clarity < 0.52
+  ) {
+    return null
+  }
+
+  const transformations = [
+    { ratio: 1, penalty: 0 },
+    { ratio: 0.5, penalty: 14 },
+    { ratio: 2, penalty: 8 },
+    { ratio: 3, penalty: 12 },
+    { ratio: 4, penalty: 16 },
+    { ratio: 5, penalty: 20 },
+    { ratio: 6, penalty: 22 },
+  ]
+  const matchCandidates = (frequency: number) =>
+    targetFrequencies
+      .flatMap((targetFrequency) =>
+        transformations.map(({ ratio, penalty }) => {
+          const candidateFrequency = frequency / ratio
+          const cents = frequencyDistanceCents(
+            candidateFrequency,
+            targetFrequency,
+          )
+          return {
+            frequency: candidateFrequency,
+            distance: Math.abs(cents),
+            score: Math.abs(cents) + penalty,
+            penalty,
+            ratio,
+          }
+        }),
+      )
+      .filter((candidate) => candidate.distance <= 480)
+      .sort(
+        (left, right) =>
+          left.score - right.score ||
+          left.distance - right.distance,
+      )
+  const candidates = matchCandidates(detectedFrequency)
+  let selected = candidates[0]
+  if (!selected) return null
+
+  const harmonicAlias =
+    selected.penalty !== 0 ||
+    candidates.some(
+      (candidate) =>
+        candidate.ratio !== selected.ratio &&
+        candidate.score <= selected.score + 18,
+    )
+  if (harmonicAlias) {
+    const rangeMargin = 2 ** (480 / 1200)
+    const legacy = detectFundamentalFrequency(
+      input,
+      sampleRate,
+      minimumFrequency / rangeMargin,
+      Math.min(
+        sampleRate / 4,
+        Math.max(1200, Math.max(...targetFrequencies) * 4),
+      ),
+      targetFrequencies,
+      0.00006,
+      420,
+    )
+    const legacyMatch = legacy
+      ? matchCandidates(legacy.frequency)[0]
+      : undefined
+    if (legacy && legacyMatch && legacy.confidence >= 0.68) {
+      selected = legacyMatch
+    }
+  }
+
+  return {
+    frequency: selected.frequency,
+    confidence: clamp(
+      clarity * (selected.penalty === 0 ? 1 : 0.96),
+      0,
+      1,
+    ),
+    level,
+  }
 }
 
 export function detectStandardGuitarFrequency(

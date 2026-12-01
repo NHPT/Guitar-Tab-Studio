@@ -150,6 +150,122 @@ export interface ReviewDraft {
   capo: number
 }
 
+export type SealedEvaluationLayer = 'a' | 'b' | 'c'
+export type SealedReviewStatus =
+  | 'pending'
+  | 'draft'
+  | 'submitted'
+  | 'verified'
+  | 'approved'
+  | 'rejected'
+
+export interface SealedReviewActor {
+  reviewer_alias: string
+  reviewed_at: string
+  content_sha256: string
+}
+
+export interface SealedReferenceReview {
+  schema_version: 1
+  kind: 'sealed-evaluation-reference-review'
+  blind_id: string
+  layer: SealedEvaluationLayer
+  revision: number
+  status: SealedReviewStatus
+  checks: Record<string, boolean>
+  notes: string
+  exception_resolution: string
+  reference_path: string | null
+  reference_sha256: string | null
+  reference_events: number
+  rejection_reason: string | null
+  primary_review: SealedReviewActor | null
+  secondary_review: SealedReviewActor | null
+  approval: SealedReviewActor | null
+  updated_at: string | null
+}
+
+export interface SealedReviewSummary {
+  blindId: string
+  layer: SealedEvaluationLayer
+  status: SealedReviewStatus
+  revision: number
+  completedChecks: number
+  requiredChecks: number
+  eventCount: number
+  exceptionCount: number
+  updatedAt: string | null
+}
+
+export interface SealedReviewDocument {
+  summary: SealedReviewSummary
+  review: SealedReferenceReview
+  source: {
+    sourceUrl: string
+    rightsEvidenceUrl: string
+    declaredLicense: string
+    complianceObligations: string[]
+    durationSeconds: number | null
+    mediaUrl: string | null
+    assetBytes: number | null
+    audio: {
+      duration_seconds: number
+      sample_rate: number
+      channels: number
+      format: string
+      subtype: string
+    } | null
+    tuning: number[] | null
+    capo: number | null
+    maximumPhysicalFret: number | null
+    members: number
+    events: number
+    unplayableEvents: number
+  }
+  requiredChecks: Array<{
+    id: string
+    label: string
+    locked: boolean
+  }>
+}
+
+export interface SealedReviewDraft {
+  expectedRevision: number
+  checks: Record<string, boolean>
+  notes: string
+  exceptionResolution: string
+  referencePath: string | null
+}
+
+export interface SealedEvaluationStatus {
+  available: true
+  artifacts: {
+    planSha256: string
+    acquisitionSha256: string
+    latticeSha256: string
+  }
+  layers: Array<{
+    id: SealedEvaluationLayer
+    label: string
+    total: number
+    approved: number
+    rejected: number
+    inProgress: number
+    pending: number
+    required: number
+    ready: boolean
+  }>
+  reviewReady: boolean
+  evaluation: {
+    model_version?: string
+    gate?: {
+      passed?: boolean
+      checks?: Record<string, boolean>
+    }
+  } | null
+  admittedRecordings: number
+}
+
 export type CommunityRole =
   | 'contributor'
   | 'experimenter'

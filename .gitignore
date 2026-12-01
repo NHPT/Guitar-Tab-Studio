@@ -2,6 +2,7 @@ node_modules/
 dist/
 .cache/
 .dbg/
+.migration/
 debug-*.md
 .DS_Store
 *.log

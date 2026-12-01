@@ -5542,7 +5542,7 @@ function App({ application = studioApplication }: AppProps) {
                   ) : null}
                   {mrMt3Fallback ? (
                     <p className="runtime-warning">
-                      当前 Worker 未包含 MR-MT3，将使用 MuScriptor、Basic Pitch 与 Noise2Fret 完成分析。
+                      当前 Worker 未包含 MT3 研究复核，将使用 MuScriptor、Basic Pitch 与 Noise2Fret 完成分析。
                     </p>
                   ) : null}
                   {transcriptionProgress &&
@@ -5581,7 +5581,7 @@ function App({ application = studioApplication }: AppProps) {
                     <strong>当前组合</strong>
                     <span>
                       MuScriptor 主转录 ·{' '}
-                      {mrMt3Selected ? 'MR-MT3 与 ' : ''}Basic Pitch 复核补漏 ·
+                      {mrMt3Selected ? 'MT3 研究模型与 ' : ''}Basic Pitch 复核补漏 ·
                       Noise2Fret 弦品优化
                     </span>
                   </p>

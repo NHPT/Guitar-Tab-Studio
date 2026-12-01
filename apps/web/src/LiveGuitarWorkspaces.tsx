@@ -39,18 +39,19 @@ interface TunerTracePoint {
 }
 
 const tunerTraceLength = 180
+const tunerConfirmationHoldMs = 1_000
 
 function playTunerConfirmation(context: AudioContext): void {
   const now = context.currentTime
   const output = context.createGain()
   output.gain.setValueAtTime(0.0001, now)
-  output.gain.exponentialRampToValueAtTime(0.032, now + 0.018)
-  output.gain.exponentialRampToValueAtTime(0.0001, now + 0.46)
+  output.gain.exponentialRampToValueAtTime(0.05, now + 0.012)
+  output.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
   output.connect(context.destination)
 
   const tones = [
-    { frequency: 880, startsAt: now, stopsAt: now + 0.24 },
-    { frequency: 1318.51, startsAt: now + 0.11, stopsAt: now + 0.46 },
+    { frequency: 1046.5, startsAt: now, stopsAt: now + 0.2 },
+    { frequency: 1567.98, startsAt: now + 0.09, stopsAt: now + 0.38 },
   ]
   tones.forEach((tone, index) => {
     const oscillator = context.createOscillator()
@@ -72,6 +73,159 @@ function normalizedInputLevel(level: number): number {
   return Math.max(
     0,
     Math.min(1, (20 * Math.log10(level) + 72) / 54),
+  )
+}
+
+function TunerTraceCanvas({
+  active,
+  cents,
+  strength,
+  voiced,
+  inTune,
+}: {
+  active: boolean
+  cents: number
+  strength: number
+  voiced: boolean
+  inTune: boolean
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const pointsRef = useRef<TunerTracePoint[]>([])
+  const latestRef = useRef<TunerTracePoint & { inTune: boolean }>({
+    cents: 0,
+    strength: 0,
+    voiced: false,
+    inTune: false,
+  })
+
+  useEffect(() => {
+    latestRef.current = { cents, strength, voiced, inTune }
+  }, [cents, inTune, strength, voiced])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const context = canvas.getContext('2d')
+    if (!context) return
+    let animationFrame = 0
+    let lastSampleAt = 0
+
+    const draw = () => {
+      const bounds = canvas.getBoundingClientRect()
+      const width = Math.max(1, Math.round(bounds.width))
+      const height = Math.max(1, Math.round(bounds.height))
+      const scale = Math.max(1, window.devicePixelRatio || 1)
+      const pixelWidth = Math.round(width * scale)
+      const pixelHeight = Math.round(height * scale)
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth
+        canvas.height = pixelHeight
+      }
+      context.setTransform(scale, 0, 0, scale, 0, 0)
+      context.clearRect(0, 0, width, height)
+      const styles = getComputedStyle(canvas)
+      const border = styles.getPropertyValue('--border-strong').trim()
+      const accent = styles.getPropertyValue('--accent-fill').trim()
+      const success = styles.getPropertyValue('--success').trim()
+      const muted = styles.getPropertyValue('--text-muted').trim()
+
+      context.beginPath()
+      context.moveTo(0, height / 2)
+      context.lineTo(width, height / 2)
+      context.strokeStyle = border
+      context.globalAlpha = 0.55
+      context.lineWidth = 1
+      context.stroke()
+
+      const points = pointsRef.current
+      const startSlot = tunerTraceLength - points.length
+      let drawing = false
+      context.beginPath()
+      points.forEach((point, index) => {
+        if (!point.voiced) {
+          drawing = false
+          return
+        }
+        const slot = startSlot + index
+        const x = (slot / (tunerTraceLength - 1)) * width
+        const y =
+          height / 2 -
+          (Math.max(-50, Math.min(50, point.cents)) / 100) * height
+        if (drawing) context.lineTo(x, y)
+        else context.moveTo(x, y)
+        drawing = true
+      })
+      context.globalAlpha = 0.9
+      context.strokeStyle = latestRef.current.inTune ? success : accent
+      context.lineWidth = 1.75
+      context.lineJoin = 'round'
+      context.lineCap = 'round'
+      context.stroke()
+
+      const latest = points.at(-1)
+      if (latest?.voiced) {
+        const y =
+          height / 2 -
+          (Math.max(-50, Math.min(50, latest.cents)) / 100) * height
+        context.beginPath()
+        context.arc(
+          width - 2.5,
+          y,
+          2 + latest.strength * 2,
+          0,
+          Math.PI * 2,
+        )
+        context.fillStyle = latestRef.current.inTune ? success : accent
+        context.globalAlpha = 1
+        context.fill()
+      } else if (points.length > 0) {
+        context.fillStyle = muted
+      }
+
+      canvas.dataset.pointCount = String(points.length)
+      canvas.dataset.voicedCount = String(
+        points.filter((point) => point.voiced).length,
+      )
+      canvas.dataset.lastCents = latest?.voiced
+        ? latest.cents.toFixed(1)
+        : ''
+    }
+
+    const resizeObserver = new ResizeObserver(draw)
+    resizeObserver.observe(canvas)
+    if (!active) {
+      pointsRef.current = []
+      draw()
+      return () => resizeObserver.disconnect()
+    }
+
+    const update = (now: number) => {
+      if (now - lastSampleAt >= 50) {
+        lastSampleAt = now
+        pointsRef.current = [
+          ...pointsRef.current,
+          latestRef.current,
+        ].slice(-tunerTraceLength)
+        draw()
+      }
+      animationFrame = requestAnimationFrame(update)
+    }
+    animationFrame = requestAnimationFrame(update)
+    return () => {
+      cancelAnimationFrame(animationFrame)
+      resizeObserver.disconnect()
+    }
+  }, [active])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="tuner-trace-canvas"
+      data-point-count="0"
+      data-voiced-count="0"
+      data-last-cents=""
+      aria-hidden="true"
+    />
   )
 }
 
@@ -106,8 +260,10 @@ export function TunerWorkspace({
   t,
 }: WorkspaceProps) {
   const [targetMidi, setTargetMidi] = useState<number | null>(null)
-  const [trace, setTrace] = useState<TunerTracePoint[]>([])
   const [confirmationCount, setConfirmationCount] = useState(0)
+  const [confirmedCueTarget, setConfirmedCueTarget] = useState<string | null>(
+    null,
+  )
   const confirmationContextRef = useRef<AudioContext | null>(null)
   const inTuneSinceRef = useRef(0)
   const inTuneTargetRef = useRef<string | null>(null)
@@ -131,12 +287,22 @@ export function TunerWorkspace({
   const cents = reading?.cents ?? 0
   const signalStrength = normalizedInputLevel(controller.level)
   const inTune = Boolean(reading && Math.abs(cents) <= 3)
+  const cueTarget = reading
+    ? `${instrument.id}:${targetMidi ?? reading.midi}`
+    : null
+  const confirmed =
+    active &&
+    inTune &&
+    cueTarget !== null &&
+    confirmedCueTarget === cueTarget
   const stateLabel = !active
     ? t('调音器已停止')
     : !reading
       ? t('等待音频输入')
       : inTune
-        ? t('音准准确')
+        ? confirmed
+          ? t('已调准')
+          : t('保持稳定')
         : cents < 0
           ? t('偏低')
           : t('偏高')
@@ -146,49 +312,37 @@ export function TunerWorkspace({
   const meterStyle = {
     '--tuner-position': `${50 + Math.max(-50, Math.min(50, cents))}%`,
     '--tuner-signal-height': `${54 + signalStrength * 12}px`,
-    '--tuner-trace-columns': tunerTraceLength,
   } as CSSProperties
-  const traceSlots = Array.from<TunerTracePoint | null>({
-    length: tunerTraceLength,
-  }).fill(null)
-  trace.forEach((point, index) => {
-    traceSlots[tunerTraceLength - trace.length + index] = point
-  })
+
+  const prepareConfirmationAudio = () => {
+    const context =
+      confirmationContextRef.current?.state === 'closed'
+        ? new AudioContext({ latencyHint: 'interactive' })
+        : confirmationContextRef.current ??
+          new AudioContext({ latencyHint: 'interactive' })
+    confirmationContextRef.current = context
+    if (context.state !== 'running') {
+      void context.resume().catch(() => undefined)
+    }
+  }
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      if (!active) {
-        setTrace([])
-        return
-      }
-      setTrace((current) => [
-        ...current,
-        {
-          cents: reading?.cents ?? current.at(-1)?.cents ?? 0,
-          strength: signalStrength,
-          voiced: reading !== null,
-        },
-      ].slice(-tunerTraceLength))
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [active, reading, signalStrength])
-
-  useEffect(() => {
-    const cueTarget = reading
-      ? `${instrument.id}:${targetMidi ?? reading.midi}`
-      : null
     const cueReady =
       active &&
       cueTarget !== null &&
       reading !== null &&
-      reading.confidence >= 0.72 &&
-      signalStrength >= 0.08 &&
-      Math.abs(cents) <= 2
+      reading.confidence >= 0.78 &&
+      signalStrength >= 0.04 &&
+      Math.abs(cents) <= 3
     if (!cueReady) {
       inTuneSinceRef.current = 0
       inTuneTargetRef.current = cueTarget
       if (!reading || Math.abs(cents) > 5) {
         confirmedTargetRef.current = null
+        const resetFrame = requestAnimationFrame(() => {
+          setConfirmedCueTarget(null)
+        })
+        return () => cancelAnimationFrame(resetFrame)
       }
       return
     }
@@ -204,7 +358,7 @@ export function TunerWorkspace({
     }
     if (
       confirmedTargetRef.current === cueTarget ||
-      performance.now() - inTuneSinceRef.current < 400
+      performance.now() - inTuneSinceRef.current < tunerConfirmationHoldMs
     ) {
       return
     }
@@ -219,18 +373,19 @@ export function TunerWorkspace({
       .resume()
       .then(() => {
         playTunerConfirmation(context)
+        setConfirmedCueTarget(cueTarget)
         setConfirmationCount((count) => count + 1)
       })
       .catch(() => {
         confirmedTargetRef.current = null
+        setConfirmedCueTarget(null)
       })
   }, [
     active,
     cents,
-    instrument.id,
+    cueTarget,
     reading,
     signalStrength,
-    targetMidi,
   ])
 
   useEffect(
@@ -245,7 +400,7 @@ export function TunerWorkspace({
 
   const selectInstrument = (instrumentId: TunerInstrumentId) => {
     setTargetMidi(null)
-    setTrace([])
+    setConfirmedCueTarget(null)
     controller.setTunerInstrument(instrumentId)
   }
 
@@ -269,17 +424,25 @@ export function TunerWorkspace({
           active={active}
           activeLabel={t('停止调音')}
           idleLabel={t('开始调音')}
-          onClick={() =>
-            active ? controller.stop() : void controller.start('tuner')
-          }
+          onClick={() => {
+            if (active) {
+              controller.stop()
+              return
+            }
+            confirmedTargetRef.current = null
+            setConfirmedCueTarget(null)
+            prepareConfirmationAudio()
+            void controller.start('tuner')
+          }}
         />
       </header>
 
       <div
         className={`tuner-stage${inTune ? ' is-in-tune' : ''}${
-          signalStrength > 0 ? ' has-signal' : ''
-        }`}
+          confirmed ? ' is-confirmed' : ''
+        }${signalStrength > 0 ? ' has-signal' : ''}`}
         data-confirmations={confirmationCount}
+        data-confirmed={confirmed}
         style={meterStyle}
       >
         <div
@@ -319,8 +482,8 @@ export function TunerWorkspace({
               {reading ? `${reading.frequency.toFixed(2)} Hz` : '-- Hz'}
             </small>
           </div>
-          <b>
-            {inTune ? <Volume2 aria-hidden="true" /> : null}
+          <b aria-live="polite">
+            {confirmed ? <Volume2 aria-hidden="true" /> : null}
             {stateLabel}
           </b>
         </div>
@@ -360,6 +523,7 @@ export function TunerWorkspace({
                 )
               })}
             </div>
+            <span className="tuner-lock-zone" aria-hidden="true" />
             <b aria-hidden="true" />
           </div>
           <div className="tuner-scale-values" aria-hidden="true">
@@ -384,35 +548,13 @@ export function TunerWorkspace({
                 : '-- dB'}
             </b>
           </div>
-          <div className="tuner-trace-track" aria-hidden="true">
-            {traceSlots.map((point, index) => (
-              <i
-                className={
-                  point
-                    ? point.voiced
-                      ? 'is-voiced'
-                      : 'has-point'
-                    : 'is-empty'
-                }
-                style={
-                  {
-                    '--trace-position': `${
-                      50 -
-                      Math.max(-50, Math.min(50, point?.cents ?? 0))
-                    }%`,
-                    '--trace-height': `${
-                      2 + (point?.strength ?? 0) * 13
-                    }px`,
-                    '--trace-opacity': (
-                      (0.18 + (point?.strength ?? 0) * 0.82) *
-                      (0.25 + (0.75 * (index + 1)) / tunerTraceLength)
-                    ).toFixed(3),
-                  } as CSSProperties
-                }
-                key={index}
-              />
-            ))}
-          </div>
+          <TunerTraceCanvas
+            active={active}
+            cents={cents}
+            strength={signalStrength}
+            voiced={reading !== null}
+            inTune={inTune}
+          />
         </div>
 
         <div className="tuner-telemetry">

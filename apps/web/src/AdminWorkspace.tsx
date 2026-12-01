@@ -10,6 +10,7 @@ import {
   FlaskConical,
   GitCompareArrows,
   Layers3,
+  ListChecks,
   LockKeyhole,
   LogOut,
   Menu,
@@ -35,6 +36,7 @@ import EvaluationWorkspace from './EvaluationWorkspace'
 import GoldWorkspace from './GoldWorkspace'
 import ModelsWorkspace from './ModelsWorkspace'
 import ReviewLayerWorkspace from './ReviewLayerWorkspace'
+import SealedEvaluationWorkspace from './SealedEvaluationWorkspace'
 import SystemWorkspace from './SystemWorkspace'
 import type {
   AdminDashboard,
@@ -65,6 +67,11 @@ const navigation: Array<{
     label: '数据资产',
     items: [
       { path: '/admin/corpus', label: '语料与权利', icon: Database },
+      {
+        path: '/admin/sealed-evaluation',
+        label: '盲测审核',
+        icon: ListChecks,
+      },
       { path: '/admin/gold', label: '金标准版本', icon: Archive },
     ],
   },
@@ -620,6 +627,8 @@ export default function AdminWorkspace() {
     content = <AdjudicationWorkspace />
   } else if (path === '/admin/evaluation') {
     content = <EvaluationWorkspace />
+  } else if (path === '/admin/sealed-evaluation') {
+    content = <SealedEvaluationWorkspace user={session.user} />
   } else if (path === '/admin/gold') {
     content = <GoldWorkspace />
   } else if (path === '/admin/models') {

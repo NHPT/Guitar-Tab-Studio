@@ -259,7 +259,7 @@ dd if=/dev/zero of="$GTS_MODEL_PROVIDER_ROOT/noise2fret/1.0.0/model.pth" bs=1 co
 printf '%s\\n' '{"schemaVersion":1,"provider":"noise2fret","version":"1.0.0","sizeBytes":60039447,"sha256":"1f454f75e9e6f44d80286e2c13188264b10d09c08fa8bdd791b1c809217bab95","license":"CC-BY-4.0"}' > "$GTS_MODEL_PROVIDER_ROOT/noise2fret/1.0.0/manifest.json"
 mkdir -p "$GTS_MODEL_PROVIDER_ROOT/mr-mt3/1.0.0"
 dd if=/dev/zero of="$GTS_MODEL_PROVIDER_ROOT/mr-mt3/1.0.0/model.pth" bs=1 count=0 seek=183672643 2>/dev/null
-printf '%s\\n' '{"schemaVersion":1,"provider":"mr-mt3","version":"1.0.0","sizeBytes":183672643,"sha256":"b8a3807ed265059abd25ad7f68142c06c35e8f6144dcaa45bd55946a3745398f","license":"MIT"}' > "$GTS_MODEL_PROVIDER_ROOT/mr-mt3/1.0.0/manifest.json"
+printf '%s\\n' '{"schemaVersion":1,"provider":"mr-mt3","version":"1.0.0","sizeBytes":183672643,"sha256":"b8a3807ed265059abd25ad7f68142c06c35e8f6144dcaa45bd55946a3745398f","artifact":"official-mt3-checkpoint","declaredRepositoryLicense":"MIT","trainingDataLicenseStatus":"contains-noncommercial-datasets","usage":"research-only","commercialUse":false}' > "$GTS_MODEL_PROVIDER_ROOT/mr-mt3/1.0.0/manifest.json"
 `,
   )
   chmodSync(worker, 0o755)

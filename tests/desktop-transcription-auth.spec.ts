@@ -145,7 +145,7 @@ test('recovers from a closed transcription authorization page', async ({
         },
         {
           id: 'mr-mt3',
-          label: 'MR-MT3',
+          label: 'MT3（研究）',
           role: 'event-verification',
           selected: false,
           runtimeAvailable: false,
@@ -467,7 +467,7 @@ test('recovers from a closed transcription authorization page', async ({
     dialog.getByRole('button', { name: '下载并启用' }),
   ).toBeEnabled()
   await expect(
-    dialog.getByText(/当前 Worker 未包含 MR-MT3/u),
+    dialog.getByText(/当前 Worker 未包含 MT3 研究复核/u),
   ).toBeVisible()
 
   await dialog.getByLabel('模型档位').selectOption('large')

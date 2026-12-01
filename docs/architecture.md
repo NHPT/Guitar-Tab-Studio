@@ -127,12 +127,16 @@ may change a string/fret position only when the predicted position has the same
 MIDI pitch. Its official CC BY 4.0 checkpoint is downloaded and SHA-256
 verified during high-accuracy preparation.
 
-Medium and Large tiers also run the MIT-licensed MR-MT3 checkpoint as an
-independent event verifier before Noise2Fret positioning. Small omits MR-MT3
-to stay within its memory and latency budget. The noncommercial sidecar also
-contains the isolated YourMT3+ adapter and downloads its pinned checkpoint only
-when the multitrack-research strategy is enabled. Original Magenta MT3 and the
-unlicensed MT3-PyTorch port remain excluded.
+Medium and Large research tiers can run a pinned official MT3 checkpoint
+through the internal `mr-mt3` adapter before Noise2Fret positioning. The
+provider ID is an adapter compatibility name, not the artifact identity. The
+checkpoint's upstream model repository declares MIT, but its training mixture
+contains noncommercial datasets, so its manifest is explicitly research-only
+and it is excluded from commercial builds. Small omits this verifier to stay
+within its memory and latency budget. The noncommercial sidecar also contains
+the isolated YourMT3+ adapter and downloads its pinned checkpoint only when the
+multitrack-research strategy is enabled. The unlicensed MT3-PyTorch port
+remains excluded.
 
 Distribution policy is enforced before runtime configuration is built. A
 commercial allowlist removes noncommercial providers from the renderer and

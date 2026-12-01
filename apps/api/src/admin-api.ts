@@ -55,10 +55,10 @@ import {
 } from './beat-training.js'
 import {
   approveReview,
-  defaultReviewRoot,
   getReview,
   listReviews,
   reopenReview,
+  reviewQueueConfig,
   ReviewRequestError,
   saveReviewDraft,
 } from './reviews.js'
@@ -66,25 +66,19 @@ import {
   reviewLayerStatus,
   reviewLayerStatuses,
 } from './review-layers.js'
-
-function reviewQueueConfig(value: unknown): {
-  root: string
-  mediaPrefix: string
-} {
-  if (value === undefined || value === 'reference') {
-    return {
-      root: defaultReviewRoot(),
-      mediaPrefix: '/media/training/reviews',
-    }
-  }
-  if (value === 'residual-onset' || value === 'residual-onset-v2') {
-    return {
-      root: resolve(defaultReviewRoot(), value),
-      mediaPrefix: `/media/training/reviews/${value}`,
-    }
-  }
-  throw new ReviewRequestError('审核队列无效')
-}
+import {
+  adjudicateSealedPhysicalReview,
+  approveSealedReview,
+  getSealedReview,
+  listSealedReviews,
+  rejectSealedReview,
+  reopenSealedReview,
+  saveSealedReviewDraft,
+  sealedEvaluationMediaPath,
+  sealedEvaluationStatus,
+  submitSealedPhysicalReview,
+  verifySealedPhysicalReview,
+} from './sealed-evaluation.js'
 
 export function registerAdminApi(
   app: express.Express,
@@ -126,6 +120,10 @@ export function registerAdminApi(
       throw new AdminAuthError('复核员只能访问已绑定的审核队列', 403)
     }
     return requested
+  }
+
+  function sealedReviewActor(user: AdminUser): string {
+    return user.reviewerAlias ?? user.username
   }
 
   function secureAdminCookie(request: express.Request): boolean {
@@ -404,6 +402,154 @@ export function registerAdminApi(
     }
     response.json(layer)
   })
+
+  app.get('/api/admin/sealed-evaluation', (request, response) => {
+    if (!requireAdmin(request, response, 'admin:read')) return
+    response.json(sealedEvaluationStatus())
+  })
+
+  app.get('/api/admin/sealed-evaluation/reviews', (request, response) => {
+    if (!requireAdmin(request, response, 'reviews:read')) return
+    response.json({ reviews: listSealedReviews(request.query.layer) })
+  })
+
+  app.get(
+    '/api/admin/sealed-evaluation/reviews/:layer/:blindId',
+    (request, response) => {
+      if (!requireAdmin(request, response, 'reviews:read')) return
+      response.json(
+        getSealedReview(request.params.layer, request.params.blindId),
+      )
+    },
+  )
+
+  app.get(
+    '/api/admin/sealed-evaluation/media/:layer/:blindId',
+    (request, response, next) => {
+      try {
+        if (!requireAdmin(request, response, 'reviews:read')) return
+        response
+          .set('Cache-Control', 'private, no-store')
+          .sendFile(
+            sealedEvaluationMediaPath(
+              request.params.layer,
+              request.params.blindId,
+            ),
+          )
+      } catch (error) {
+        next(error)
+      }
+    },
+  )
+
+  app.put(
+    '/api/admin/sealed-evaluation/reviews/:layer/:blindId',
+    (request, response) => {
+      if (!requireAdmin(request, response, 'reviews:write')) return
+      response.json(
+        saveSealedReviewDraft(
+          request.params.layer,
+          request.params.blindId,
+          request.body ?? {},
+        ),
+      )
+    },
+  )
+
+  app.post(
+    '/api/admin/sealed-evaluation/reviews/:layer/:blindId/approve',
+    (request, response) => {
+      const user = requireAdmin(request, response, 'reviews:write')
+      if (!user) return
+      response.json(
+        approveSealedReview(
+          request.params.layer,
+          request.params.blindId,
+          request.body ?? {},
+          sealedReviewActor(user),
+        ),
+      )
+    },
+  )
+
+  app.post(
+    '/api/admin/sealed-evaluation/reviews/c/:blindId/submit',
+    (request, response) => {
+      const user = requireAdmin(request, response, 'reviews:write')
+      if (!user) return
+      response.json(
+        submitSealedPhysicalReview(
+          request.params.blindId,
+          request.body ?? {},
+          sealedReviewActor(user),
+        ),
+      )
+    },
+  )
+
+  app.post(
+    '/api/admin/sealed-evaluation/reviews/c/:blindId/verify',
+    (request, response) => {
+      const user = requireAdmin(request, response, 'reviews:write')
+      if (!user) return
+      response.json(
+        verifySealedPhysicalReview(
+          request.params.blindId,
+          request.body?.expectedRevision,
+          sealedReviewActor(user),
+        ),
+      )
+    },
+  )
+
+  app.post(
+    '/api/admin/sealed-evaluation/reviews/c/:blindId/adjudicate',
+    (request, response) => {
+      const user = requireAdmin(request, response, 'adjudication:write')
+      if (!user) return
+      response.json(
+        adjudicateSealedPhysicalReview(
+          request.params.blindId,
+          request.body?.expectedRevision,
+          sealedReviewActor(user),
+        ),
+      )
+    },
+  )
+
+  app.post(
+    '/api/admin/sealed-evaluation/reviews/:layer/:blindId/reject',
+    (request, response) => {
+      const user = requireAdmin(request, response, 'reviews:write')
+      if (!user) return
+      response.json(
+        rejectSealedReview(
+          request.params.layer,
+          request.params.blindId,
+          request.body?.expectedRevision,
+          request.body?.reason,
+          sealedReviewActor(user),
+        ),
+      )
+    },
+  )
+
+  app.post(
+    '/api/admin/sealed-evaluation/reviews/:layer/:blindId/reopen',
+    (request, response) => {
+      const user = requireAdmin(request, response, 'reviews:write')
+      if (!user) return
+      response.json(
+        reopenSealedReview(
+          request.params.layer,
+          request.params.blindId,
+          request.body?.expectedRevision,
+          request.body?.reason,
+          sealedReviewActor(user),
+        ),
+      )
+    },
+  )
 
   app.get('/api/admin/beat-gold/adjudication', (request, response) => {
     if (!requireAdmin(request, response, 'reviews:read')) return

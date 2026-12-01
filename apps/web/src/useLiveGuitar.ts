@@ -2,7 +2,7 @@ import {
   detectFundamentalFrequency,
   detectTunerFrequency,
   guitarPositionForPitch,
-  stabilizeTunerReadings,
+  TunerSignalTracker,
   tunerInstrument as getTunerInstrument,
   tunerReading,
   type GuitarPosition,
@@ -81,13 +81,8 @@ export function useLiveGuitar(): LiveGuitarController {
   const candidateFramesRef = useRef(0)
   const activeNoteRef = useRef<ActiveNote | undefined>(undefined)
   const previousPositionRef = useRef<GuitarPosition | undefined>(undefined)
-  const tunerHistoryRef = useRef<TunerReading[]>([])
-  const stableTunerReadingRef = useRef<TunerReading | null>(null)
   const tunerInstrumentRef = useRef<TunerInstrumentId>('guitar')
-  const tunerGateOpenRef = useRef(false)
-  const tunerNoiseFloorRef = useRef(0.0002)
-  const tunerLastSoundAtRef = useRef(0)
-  const smoothedTunerLevelRef = useRef(0)
+  const tunerTrackerRef = useRef(new TunerSignalTracker())
 
   const publishActiveNote = useCallback((active: ActiveNote) => {
     const note = {
@@ -136,12 +131,7 @@ export function useLiveGuitar(): LiveGuitarController {
     }
     candidateMidiRef.current = undefined
     candidateFramesRef.current = 0
-    tunerHistoryRef.current = []
-    stableTunerReadingRef.current = null
-    tunerGateOpenRef.current = false
-    tunerNoiseFloorRef.current = 0.0002
-    tunerLastSoundAtRef.current = 0
-    smoothedTunerLevelRef.current = 0
+    tunerTrackerRef.current.reset()
     setReading(null)
     setLevel(0)
     setMode(null)
@@ -204,62 +194,15 @@ export function useLiveGuitar(): LiveGuitarController {
           let nextReading = detectedReading
           let nextLevel = detection?.level ?? 0
           if (nextMode === 'tuner') {
-            const previousLevel = smoothedTunerLevelRef.current
-            nextLevel =
-              rawLevel >= previousLevel
-                ? previousLevel * 0.28 + rawLevel * 0.72
-                : previousLevel * 0.88 + rawLevel * 0.12
-            smoothedTunerLevelRef.current =
-              nextLevel < 0.00001 ? 0 : nextLevel
-            const noiseFloor = tunerNoiseFloorRef.current
-            const gateOpen = tunerGateOpenRef.current
-            const attackFloor = Math.max(0.00075, noiseFloor * 3.2)
-            const sustainFloor = Math.max(0.00016, noiseFloor * 1.15)
-            const trackingFloor = gateOpen
-              ? sustainFloor
-              : attackFloor
-            const minimumConfidence = gateOpen ? 0.54 : 0.68
-            const reliableReading =
-              detectedReading &&
-              detectedReading.confidence >= minimumConfidence &&
-              rawLevel >= trackingFloor
-                ? detectedReading
-                : null
-            if (reliableReading) {
-              tunerGateOpenRef.current = true
-              tunerLastSoundAtRef.current = now
-              tunerHistoryRef.current = [
-                ...tunerHistoryRef.current,
-                reliableReading,
-              ].slice(-12)
-              stableTunerReadingRef.current = stabilizeTunerReadings(
-                tunerHistoryRef.current,
-                stableTunerReadingRef.current,
-                {
-                  minimumConfidence: 0.54,
-                  minimumReadings: 2,
-                  switchReadings: 3,
-                },
-              )
-            } else if (!tunerGateOpenRef.current) {
-              tunerNoiseFloorRef.current = Math.max(
-                0.00003,
-                Math.min(
-                  0.003,
-                  noiseFloor * 0.985 + rawLevel * 0.015,
-                ),
-              )
-            }
-            if (tunerGateOpenRef.current) {
-              if (now - tunerLastSoundAtRef.current >= 1.4) {
-                tunerGateOpenRef.current = false
-                tunerHistoryRef.current = []
-                stableTunerReadingRef.current = null
-              }
-            }
-            nextReading = stableTunerReadingRef.current
+            const tracked = tunerTrackerRef.current.update(
+              detectedReading,
+              rawLevel,
+              now,
+            )
+            nextReading = tracked.reading
+            nextLevel = tracked.level
           }
-          if (now - lastUiUpdateRef.current >= 0.05) {
+          if (now - lastUiUpdateRef.current >= 0.032) {
             lastUiUpdateRef.current = now
             setReading(nextReading)
             setLevel(nextLevel)
@@ -358,10 +301,7 @@ export function useLiveGuitar(): LiveGuitarController {
     (instrument: TunerInstrumentId) => {
       tunerInstrumentRef.current = instrument
       setTunerInstrumentState(instrument)
-      tunerHistoryRef.current = []
-      stableTunerReadingRef.current = null
-      tunerGateOpenRef.current = false
-      tunerLastSoundAtRef.current = 0
+      tunerTrackerRef.current.reset()
       setReading(null)
     },
     [],

@@ -31,6 +31,7 @@ import {
   stabilizeTunerReadings,
   tempoMapFromBeats,
   TUNER_INSTRUMENTS,
+  TunerSignalTracker,
   tunerInstrument,
   tunerReading,
   tunerReadingForNearestTarget,
@@ -509,6 +510,128 @@ test('follows gradual tuning changes while rejecting an isolated octave', () => 
     Math.abs((stable?.cents ?? -100) - 12) < 2,
     `expected the tracker near 12 cents, got ${stable?.cents}`,
   )
+})
+
+test('acquires, switches and releases tuner strings without stale display lag', () => {
+  const tracker = new TunerSignalTracker()
+  const reading = (midi: number, cents = 0, level = 0.004) =>
+    tunerReading({
+      frequency: midiFrequency(midi) * 2 ** (cents / 1200),
+      confidence: 0.96,
+      level,
+    })
+
+  let snapshot = tracker.update(reading(40), 0.004, 0)
+  assert.equal(snapshot.reading, null)
+  assert.equal(snapshot.gateOpen, false)
+  snapshot = tracker.update(reading(40, 1), 0.004, 0.033)
+  assert.equal(snapshot.reading?.midi, 40)
+  assert.equal(snapshot.gateOpen, true)
+
+  snapshot = tracker.update(reading(45, -7), 0.004, 0.066)
+  assert.equal(snapshot.reading?.midi, 40)
+  snapshot = tracker.update(reading(45, -6), 0.004, 0.1)
+  assert.equal(snapshot.reading?.midi, 40)
+  snapshot = tracker.update(reading(45, -5), 0.004, 0.133)
+  assert.equal(snapshot.reading?.midi, 45)
+  assert.ok(Math.abs((snapshot.reading?.cents ?? 100) + 6) < 2)
+
+  snapshot = tracker.update(null, 0.00001, 0.5)
+  assert.equal(snapshot.reading?.midi, 45)
+  snapshot = tracker.update(null, 0.00001, 1.25)
+  assert.equal(snapshot.reading, null)
+  assert.equal(snapshot.gateOpen, false)
+})
+
+test('opens the tuner gate for a quiet but clear new string', () => {
+  const tracker = new TunerSignalTracker()
+  for (let frame = 0; frame < 12; frame += 1) {
+    tracker.update(null, 0.00008, frame * 0.02)
+  }
+  const quiet = tunerReading({
+    frequency: midiFrequency(40),
+    confidence: 0.92,
+    level: 0.00024,
+  })
+  let snapshot = tracker.update(quiet, 0.00024, 0.26)
+  assert.equal(snapshot.reading, null)
+  snapshot = tracker.update(quiet, 0.00024, 0.293)
+  assert.equal(snapshot.reading?.midi, 40)
+  assert.equal(snapshot.gateOpen, true)
+})
+
+test('damps small tuner jitter while following a sustained tuning movement', () => {
+  const tracker = new TunerSignalTracker()
+  const baseFrequency = midiFrequency(40)
+  const values = [0, 2.8, -2.4, 1.9, -3.1, 2.2, -1.7, 1.5, -1.2, 0.8]
+  const output: number[] = []
+  values.forEach((value, index) => {
+    const level = 0.02 * 0.72 ** index
+    const snapshot = tracker.update(
+      tunerReading({
+        frequency: baseFrequency * 2 ** (value / 1200),
+        confidence: 0.96,
+        level,
+      }),
+      level,
+      index * 0.033,
+    )
+    if (snapshot.reading) output.push(snapshot.reading.cents)
+  })
+  const settled = output.slice(2)
+  assert.ok(
+    Math.max(...settled) - Math.min(...settled) <= 1.5,
+    `expected damped jitter, got ${settled.join(', ')}`,
+  )
+
+  for (const [index, value] of [3, 5, 7, 9, 11, 13].entries()) {
+    const snapshot = tracker.update(
+      tunerReading({
+        frequency: baseFrequency * 2 ** (value / 1200),
+        confidence: 0.97,
+        level: 0.004,
+      }),
+      0.004,
+      0.4 + index * 0.033,
+    )
+    if (index === 5) {
+      assert.ok(
+        (snapshot.reading?.cents ?? 0) >= 9,
+        `expected the sustained trend to remain responsive, got ${
+          snapshot.reading?.cents
+        }`,
+      )
+    }
+  }
+})
+
+test('detects a noisy harmonic-rich string from an 85ms tuner window', () => {
+  const sampleRate = 48_000
+  const frequency = midiFrequency(40) * 2 ** (-11 / 1200)
+  const samples = Float32Array.from(
+    { length: 4096 },
+    (_, index) => {
+      const at = index / sampleRate
+      const noise = Math.sin(index * 12.9898) * 0.0007
+      return (
+        0.0009 +
+        noise +
+        0.004 * Math.sin(2 * Math.PI * frequency * at) +
+        0.016 * Math.sin(4 * Math.PI * frequency * at + 0.4) +
+        0.006 * Math.sin(6 * Math.PI * frequency * at + 1.1)
+      )
+    },
+  )
+  const detection = detectTunerFrequency(
+    samples,
+    sampleRate,
+    tunerInstrument('guitar').strings.map((string) => string.midi),
+  )
+  assert.ok(detection)
+  assert.ok(
+    Math.abs(1200 * Math.log2(detection.frequency / frequency)) < 2,
+  )
+  assert.ok(detection.confidence > 0.8)
 })
 
 test('returns consistent pitch across repeated harmonic-rich plucks', () => {

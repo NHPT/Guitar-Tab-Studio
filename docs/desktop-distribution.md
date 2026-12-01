@@ -68,13 +68,16 @@ Client ID so end users only perform browser login; the manual Client ID field
 is retained for development and self-hosted builds.
 
 The MuScriptor research preparation command also downloads the CC BY 4.0
-Noise2Fret checkpoint and, for Medium/Large, the MIT-licensed MR-MT3
-checkpoint. The guitar-specialist strategy uses an installed StringTrace
-onset-position research bundle. The multitrack-research strategy downloads a
-pinned YourMT3+ checkpoint and combines it with Basic Pitch and Noise2Fret.
-All downloaded checkpoints use pinned SHA-256 digests. Noncommercial desktop
-builds include the MR-MT3 and YourMT3 adapters; commercial builds exclude the
-research providers.
+Noise2Fret checkpoint and, for Medium/Large, a pinned official MT3 checkpoint
+through the internal `mr-mt3` adapter. The MT3 artifact is research-only
+because its training mixture contains noncommercial datasets; the repository's
+MIT declaration is not treated as a production clearance. The
+guitar-specialist strategy uses an installed StringTrace onset-position
+research bundle. The multitrack-research strategy downloads a pinned YourMT3+
+checkpoint and combines it with Basic Pitch and Noise2Fret. All downloaded
+checkpoints use pinned SHA-256 digests. Noncommercial desktop builds include
+the MT3-family research adapters; commercial builds exclude the research
+providers.
 
 Cloud inference can be configured from the runtime panel or preconfigured with
 `GTS_CLOUD_API_ROOT`. The endpoint must use HTTPS and pass `/health` before the

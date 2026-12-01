@@ -129,6 +129,16 @@ class RuntimeGuardTest(unittest.TestCase):
                 hashlib.sha256(model).hexdigest(),
                 path.with_name("manifest.json").read_text(),
             )
+            manifest = json.loads(
+                path.with_name("manifest.json").read_text()
+            )
+            self.assertEqual(
+                manifest["artifact"],
+                "official-mt3-checkpoint",
+            )
+            self.assertEqual(manifest["usage"], "research-only")
+            self.assertFalse(manifest["commercialUse"])
+            self.assertNotIn("license", manifest)
 
     def test_downloads_and_verifies_noise2fret_checkpoint_atomically(
         self,
@@ -1894,7 +1904,7 @@ class TechniqueInferenceTest(unittest.TestCase):
             [entry.args for entry in progress.call_args_list],
             [
                 (81, "transcribing", "正在运行 Basic Pitch 复核"),
-                (81.5, "transcribing", "正在运行 MR-MT3 复核"),
+                (81.5, "transcribing", "正在运行 MT3 研究复核"),
             ],
         )
 

@@ -45,10 +45,9 @@ import {
   runtimeDataRoot,
 } from './runtime.js'
 import {
-  defaultReviewRoot,
   getReview,
   listReviews,
-  ReviewRequestError,
+  reviewQueueConfig,
 } from './reviews.js'
 import { StorageCleanupService } from './storage-cleanup.js'
 import {
@@ -305,25 +304,6 @@ app.use(express.json({ limit: '8mb' }))
 if (process.env.GTS_DESKTOP_API_BUILD !== '1') {
   const { registerAdminApi } = await import('./admin-api.js')
   registerAdminApi(app, dataRoot)
-}
-
-function reviewQueueConfig(value: unknown): {
-  root: string
-  mediaPrefix: string
-} {
-  if (value === undefined || value === 'reference') {
-    return {
-      root: defaultReviewRoot(),
-      mediaPrefix: '/media/training/reviews',
-    }
-  }
-  if (value === 'residual-onset' || value === 'residual-onset-v2') {
-    return {
-      root: resolve(defaultReviewRoot(), value),
-      mediaPrefix: `/media/training/reviews/${value}`,
-    }
-  }
-  throw new ReviewRequestError('审核队列无效')
 }
 
 function communityAccount(request: express.Request) {

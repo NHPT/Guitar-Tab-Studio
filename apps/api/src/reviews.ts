@@ -165,6 +165,34 @@ export function defaultReviewRoot(): string {
   return resolve(runtimeDataRoot(), 'training', 'reviews')
 }
 
+export function reviewQueueConfig(
+  value: unknown,
+  root = defaultReviewRoot(),
+): {
+  root: string
+  mediaPrefix: string
+} {
+  if (value === undefined || value === 'reference') {
+    return {
+      root,
+      mediaPrefix: '/media/training/reviews',
+    }
+  }
+  if (value === 'independent') {
+    return {
+      root: resolve(root, 'deferred-independent'),
+      mediaPrefix: '/media/training/reviews/independent',
+    }
+  }
+  if (value === 'residual-onset' || value === 'residual-onset-v2') {
+    return {
+      root: resolve(root, value),
+      mediaPrefix: `/media/training/reviews/${value}`,
+    }
+  }
+  throw new ReviewRequestError('审核队列无效')
+}
+
 function defaultProjectRoot(): string {
   return resolve(runtimeDataRoot(), 'state', 'projects')
 }

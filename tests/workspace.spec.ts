@@ -526,18 +526,26 @@ test('stabilizes a harmonic-rich low E as the correct guitar string', async ({
   await page.getByRole('button', { name: '调音器' }).click()
   await page.getByRole('button', { name: '开始调音' }).click()
   await expect(page.locator('.tuner-note strong')).toHaveText('E2')
-  await expect(page.locator('.tuner-readout > b')).toHaveText('音准准确')
+  await expect(page.locator('.tuner-readout > b')).toHaveText('保持稳定')
   await expect(page.locator('.tuner-meter-labels strong')).toContainText(
     '0.0 cent',
   )
   await expect(page.locator('.tuner-stage')).toHaveAttribute(
     'data-confirmations',
     '1',
-    { timeout: 2_000 },
+    { timeout: 2_500 },
   )
-  await expect(page.locator('.tuner-trace-track i')).toHaveCount(180)
+  await expect(page.locator('.tuner-readout > b')).toHaveText('已调准')
+  await expect(page.locator('.tuner-stage')).toHaveAttribute(
+    'data-confirmed',
+    'true',
+  )
+  const trace = page.locator('.tuner-trace-canvas')
+  await expect(trace).toHaveCount(1)
   await expect
-    .poll(() => page.locator('.tuner-trace-track i.is-voiced').count())
+    .poll(async () =>
+      Number(await trace.getAttribute('data-voiced-count')),
+    )
     .toBeGreaterThan(0)
   await page.evaluate(() => {
     const fixture = (
@@ -600,12 +608,18 @@ test('stabilizes a harmonic-rich low E as the correct guitar string', async ({
       oscillator.frequency.value = 82.4069 * multiple
     })
   })
-  await expect(page.locator('.tuner-readout > b')).toHaveText('音准准确')
+  await expect(page.locator('.tuner-readout > b')).toHaveText('保持稳定')
+  await page.waitForTimeout(400)
+  await expect(page.locator('.tuner-stage')).toHaveAttribute(
+    'data-confirmations',
+    '1',
+  )
   await expect(page.locator('.tuner-stage')).toHaveAttribute(
     'data-confirmations',
     '2',
-    { timeout: 2_000 },
+    { timeout: 2_500 },
   )
+  await expect(page.locator('.tuner-readout > b')).toHaveText('已调准')
   await page.evaluate(() => {
     const fixture = (
       window as typeof window & {
@@ -616,7 +630,7 @@ test('stabilizes a harmonic-rich low E as the correct guitar string', async ({
   })
   await page.waitForTimeout(900)
   await expect(page.locator('.tuner-note strong')).toHaveText('E2')
-  await expect(page.locator('.tuner-readout > b')).toHaveText('音准准确')
+  await expect(page.locator('.tuner-readout > b')).toHaveText('已调准')
 
   await page.evaluate(() => {
     const fixture = (

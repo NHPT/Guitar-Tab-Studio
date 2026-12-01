@@ -559,16 +559,37 @@ the feature cache:
 
 A checkpoint must not become the default backend until all conditions hold:
 
-1. A new sealed set contains at least 100 songs that have never participated in
-   model design and covers multiple players, guitars, pickups, microphone
-   recordings, tempos, capo positions and techniques. GuitarSet player 05 is
-   excluded from this final gate because it is now a legacy benchmark.
-2. Tablature F1 is at least 0.75 and at least 0.15 above the Basic Pitch baseline.
-3. Repeated same-string/same-fret onset recall is at least 0.85.
-4. No split leakage or invalid string/fret events are reported.
-5. Error review includes audio/TAB playback, not only loss curves.
-6. All conditions are conjunctive; passing a candidate-unlock or validation
+1. A new sealed real-recording layer contains at least 100 independent works
+   that have never participated in model design and have aligned onset/pitch
+   references. GuitarSet player 05 remains a legacy benchmark only.
+2. A score layer contains at least 100 reviewed playable-position lattices.
+   These set-valued references do not claim the performer's actual fingering.
+3. A physical-gold layer contains 20 to 30 independent recordings with
+   observed or creator-confirmed exact string/fret references.
+4. Tablature F1 on physical gold is at least 0.75 and at least 0.15 above the
+   Basic Pitch baseline.
+5. Repeated same-string/same-fret onset recall on physical gold is at least 0.85.
+6. The real-recording layer separately passes onset, pitch, repeated-note and
+   domain-robustness gates.
+7. No split leakage or invalid onset, pitch, lattice or string/fret events are
+   reported.
+8. Error review includes audio/TAB playback, not only loss curves.
+9. All conditions are conjunctive; passing a candidate-unlock or validation
    threshold does not waive any production requirement.
+
+Prior-data exclusion and strict single-layer sealing are implemented in
+`services/sealed_gate/seal.py`; internet metadata discovery and rights tiers
+are implemented in `services/sealed_gate/catalog.py`. The current exclusion
+commitment covers 40 historical manifests, 1,876 track identities and 1,733
+audio hashes. The expanded internet snapshot contains 1,983 metadata records;
+private selection has locked 100 Layer A audio records, 100 Layer B scores and
+20 Layer C review candidates, while admitted recordings remain zero. Asset
+acquisition and machine-generated position lattices do not waive item-level
+rights or reference review. The aggregate-only layer-aware evaluator and
+review workflow are implemented; human reference review and item admission
+remain incomplete. Existing datasets must not be repartitioned or renamed to
+satisfy any layer. The contract and implementation boundary are recorded in
+`sealed-evaluation-v1.md`.
 
 A failed gate does not stop research training or explicit local evaluation. It
 only blocks changing the default Worker backend, so an experimental checkpoint
@@ -1444,3 +1465,265 @@ default Worker model changed. Detailed contracts and evidence are in the
 string v4-v9 preregistration/result documents and the two gradient-audit
 reports. The final external decision is recorded in
 `candidate-sequence-string-v8-promotion-result.md`.
+
+## Residual frontend coverage v1
+
+A fixed, aggregate-only frontend audit now decomposes every eligible reference
+into missing onset group, onset-present/pitch-absent, or onset-and-pitch
+covered. It reads existing caches only, rejects review/sealed paths,
+quarantined references, duplicate track/audio identities, missing or malformed
+caches, and writes no track-level identities.
+
+Across 120 GuitarSet, 72 AG-PT-set and 12 Guitar-TECHS validation tracks, the
+production `0.35 / 0.25 / 70 ms` frontend covers onset and pitch for 21,272 of
+25,286 references (`84.13%`). Of 4,014 uncovered references, 3,068 (`76.43%`)
+already have an onset group and lack only the correct pitch; 946 (`23.57%`)
+lack an onset group. Formal-v3 train reproduces the same structure: 13,654
+onset-present/pitch-absent references versus 3,773 with no onset group.
+
+This evidence rejects another nearby global low-threshold retry. The next
+single-variable experiment adds absent pitches only inside existing production
+candidate groups, leaving onset creation and all downstream components frozen.
+Its architecture, training-only stop gate, evaluation order and exact v24
+preservation thresholds are frozen in
+`residual-pitch-completion-v1-preregistration.md`. The detailed evidence is in
+`residual-frontend-coverage-v1-audit.md`; pending residual-onset human review
+is not an input and does not block this experiment.
+
+Pitch completion v1 then completed its one permitted run on 729 gradient
+tracks with 268 training-only calibration tracks. No epoch/threshold pair met
+the conjunctive precision `>= 0.75` and recall `>= 0.10` gate. The best F1
+point reached precision `0.243902`, recall `0.314607`, and F1 `0.274779`.
+The strongest point retaining at least `0.10` recall reached only `0.386728`
+precision. At threshold `0.90`, epoch 3 precision rose to `0.674419` while
+recall fell to `0.043446`.
+
+The run is rejected before governed evaluation. It wrote no checkpoint, read
+no governed candidate report, and does not authorize threshold, class-weight,
+epoch-count, or hidden-size retries. A successor needs materially stronger
+pitch-local or pretrained multi-pitch evidence under a new preregistration.
+Full evidence is in `residual-pitch-completion-v1-result.md`.
+
+## Basic Pitch raw activation separability audit v1
+
+The materially different follow-up inspected Basic Pitch 0.4 raw onset, note,
+and contour activations directly at existing production candidate groups. It
+used only the unchanged 268-track training-internal calibration partition,
+kept all 1,153,219 absent-pitch negatives, and did not train a model or create
+new onset groups.
+
+The fixed extraction caches local activation peaks for MIDI 40 through 88.
+The fixed audit evaluates five direct score formulas, 12 thresholds, and four
+per-group pitch caps. Prepare and validate the ignored local caches with:
+
+```bash
+PYTHONPATH=services/worker .venv/bin/python -m \
+  stringtrace_ml.audit_basic_pitch_raw_activation \
+  --training-root apps/api/data/training \
+  --preregistration \
+    docs/basic-pitch-raw-activation-separability-v1-preregistration.md \
+  --prepare-cache
+```
+
+Run the aggregate-only frozen grid with:
+
+```bash
+PYTHONPATH=services/worker .venv/bin/python -m \
+  stringtrace_ml.audit_basic_pitch_raw_activation \
+  --training-root apps/api/data/training \
+  --preregistration \
+    docs/basic-pitch-raw-activation-separability-v1-preregistration.md \
+  --audit
+```
+
+The one formal run evaluated 24,470 existing candidate groups and 2,670
+missing-pitch positives. No rule met precision `>= 0.75` and recall `>=
+0.10`. Best F1 was `0.206897`; the strongest point retaining recall `>=
+0.10` reached only precision `0.243902` and recall `0.138577`. Maximum
+precision anywhere was `0.251923` at recall `0.098127`.
+
+The audit is rejected without governed evaluation. Basic Pitch-derived raw
+activation and nearby pitch-local CQT retries are closed. At that point, the
+next investigation was required to audit materially different,
+license-verified multi-pitch representations before receiving a new
+preregistration. Full evidence is in
+`basic-pitch-raw-activation-separability-v1-result.md`.
+
+## Pretrained multi-pitch license and feasibility audit v1
+
+The follow-up screened pretrained multi-pitch candidates with separate gates
+for inference code, weight artifacts, training data, temporal/pitch mapping,
+safe checkpoint loading, and local reproducibility. Repository licenses were
+not copied onto model weights or training datasets.
+
+Official MT3, YourMT3+, Jointist, Omnizart, Timbre-Trap, FretNet/TabCNN,
+piano transcription, Harmonica, and the MR-MT3 model repository were compared
+under the same contract. No artifact is approved for production distribution.
+The existing `mt3.pth` is the official MT3 checkpoint, not a memory-retaining
+MR-MT3 checkpoint. Its training mixture includes MAESTRO, so the internal
+`mr-mt3` provider remains a research-only adapter compatibility ID.
+
+The only candidate admitted to a further training-internal technical audit is
+`slakh_f1_0.65.pth`: the MR-MT3 repository trains this MT3 baseline from
+scratch on Slakh, its model repository declares MIT, and Slakh2100-redux is
+published under CC BY 4.0. The frozen local artifact is `183637952` bytes with
+SHA-256
+`a9fc728af2b7e72aa0517c1fe2f4dddb3f01211e7a2da467277593733d6f080b`.
+It loaded with `weights_only=True`, matched the model with zero missing or
+unexpected keys, and produced 46 note-on events for a four-second smoke input.
+
+That smoke run took `283.954 s` on CPU (`70.988x` slower than real time).
+The same input did not finish on MPS within ten minutes. The 268-track
+calibration set would exceed 250 CPU hours, so the current machine must not run
+the complete audit. A frozen CUDA-only resource pilot and candidate-completion
+contract are recorded in
+`slakh-mt3-candidate-completion-v1-preregistration.md`. The complete license
+matrix and sources are in
+`pretrained-multipitch-license-and-feasibility-v1.md`.
+
+Run the frozen 12-track resource pilot only on a CUDA executor with the
+frozen Python 3.12 runtime:
+
+```bash
+python -m stringtrace_ml.audit_slakh_mt3_candidate_completion \
+  --training-root apps/api/data/training \
+  --preregistration \
+    docs/slakh-mt3-candidate-completion-v1-preregistration.md \
+  --checkpoint \
+    apps/api/data/training/.model-audit-v1/models/slakh_f1_0.65.pth \
+  --pilot
+```
+
+The command validates the complete frozen input boundary, safely loads the
+checkpoint with `weights_only=True` and `strict=True`, selects 12 calibration
+records by ascending audio SHA-256, and runs every full track twice. It writes
+only aggregate duration, deterministic event digest, elapsed-time, and device
+memory evidence. A non-CUDA executor exits with `cuda_required`, does not
+write a pilot report, and must not fall back to CPU or MPS.
+
+Only a `passed_resource_pilot` report permits the training-only quality audit:
+
+```bash
+python -m stringtrace_ml.audit_slakh_mt3_candidate_completion \
+  --training-root apps/api/data/training \
+  --preregistration \
+    docs/slakh-mt3-candidate-completion-v1-preregistration.md \
+  --checkpoint \
+    apps/api/data/training/.model-audit-v1/models/slakh_f1_0.65.pth \
+  --audit
+```
+
+The Windows CUDA run completed all 268 training-internal calibration records
+with zero inference failures. It reached precision `0.009513`, recall
+`0.009738`, and F1 `0.009624`, so both frozen quality gates failed. The
+`slakh_f1_0.65.pth` artifact and decoder combination is closed: it is not
+eligible for governed evaluation, product integration, post-hoc filtering, or
+nearby retries. The complete evidence and decision are recorded in
+`slakh-mt3-candidate-completion-v1-result.md`.
+
+## Pitch completion v2 feasibility
+
+The successor feasibility audit found no external pretrained weight with both
+a production-compatible artifact license and a sufficiently traceable training
+lineage. MERT v1, MERT v0 public, and music2vec weights are CC BY-NC 4.0.
+SynthTab states CC BY-NC 4.0 for the dataset while its repository license says
+CC BY 4.0, and its source DadaGP files are distributed for research access.
+GOAT and GAPS are non-commercial; IDMT-SMT-GUITAR remains evaluation-only.
+
+V2 therefore proposes a compact guitar-domain encoder trained from scratch,
+not another external checkpoint. The input is a full-band multi-resolution
+STFT window. Dense frame pitch, onset, and six-string fret heads train the
+shared representation, while a cardinality-aware query head may add missing
+pitches only inside existing production candidate groups. It cannot create,
+remove, retime, or duplicate a base candidate.
+
+The former v1 gradient partition provides 729 eligible records, 8.336 hours,
+87,107 reference events, 81,470 candidate groups, and 10,972 completion
+targets. The current draft excludes the consumed 268-track calibration
+partition. Those records cannot become fresh independent validation or support
+post-hoc tuning. This is not a permanent ban on training: a new preregistration
+may reclassify licensed records as training-only before any v2 experiment,
+provided separate selection/evaluation boundaries and exposure history are
+preserved. No reclassification has been performed.
+
+The four approved official Guitar-TECHS P1/P2 chord and scale archives have now
+been acquired and verified by exact size, MD5, and local SHA-256. The real
+held-contract import indexed 80 recordings and 160 audio views, retained every
+raw MIDI note, and saved 80 eligible-pair alignment estimates. Content was
+allocated before those estimates: 32 P1 training candidates, eight unread P2
+gate candidates, and 40 quarantined opposite-performer recordings.
+The 729 existing primary audio files were rehashed and matched their declared
+identities. Joint audio/MIDI/symbolic identity checks found no cross-role
+collisions; all new P1 data joins the existing P1 performer component.
+
+P2 must remain unread by model-quality analysis until checkpoint and decoder
+freeze. It is only a proposed
+one-read recording-level validation until recording, content, and derivation
+isolation passes; shared P1/P2 chord or scale content must not cross roles. Its
+performer is known from historical evaluation, so an eligible boundary
+authorizes research progression only and does not replace the future sealed
+set.
+
+The P1 review package contains 192 listening clips and waveform plots across
+32 recordings and both audio views. Its manual CSV is blank. Automatic timing
+estimates are not a manual residual audit, and those short clips cannot prove
+full-recording annotation completeness.
+
+The follow-up evidence audit verifies 17 legacy MIDI files, recovers ten
+missing legacy content labels, and validates the original symbolic recipes
+for all 102 synthetic records. Human performer/session fields are explicitly
+not applicable for that original synthesis. All 199 mixture metadata records
+match their declared generator parameters, source hashes, and actual output
+hashes; 150 parent identities match eligible originals, while 49 remain
+unverified in that subset. Intermediate mixtures were not retained, and 450
+real or derived record rows still lack direct session evidence.
+
+The metadata-only exposure supplement now resolves all 49 outside-subset
+parent declarations to consumed-268 train metadata. All declared hashes match;
+none of those parent audio files or annotations were opened by this supplement.
+This preserves their exposure history without changing the current pool or
+claiming fresh-validation eligibility or actual-parent-audio verification.
+
+The subsequent authorized training-start audit rehashed all 199 original
+TRAIN source audio files, including those 49 consumed-parent originals, and
+every hash matched. This new audio-byte-only evidence is separate from the
+earlier metadata supplement. It opens no historical test/review audio,
+analyzes no consumed annotations, and changes no gradient membership.
+All 80 admitted-pair correction records also satisfy the frozen deterministic
+recipe, identity, event-population, and 150 ms bound checks.
+
+The P1 gate checks frozen sample/asset identity, a separate completed CSV,
+finite observed onsets within each clip, a hash-bound human attestation, and
+full-audio completeness checklists. Actual results remain 192 pending onset
+samples and 64 pending full audio views. Eleven new gate checks pass; no
+automatic estimate was submitted as human truth. Follow-up evidence is in
+`../pitch-completion-v2-gate-progress.md`.
+
+The local P1 review workspace supports waveform onset marking, slow playback,
+atomic progress saves, full-audio six-string annotation review, and explicit
+CSV-hash-bound attestation export. It streams P1 ZIP members without full
+extraction and exposes no P2 audio route. Eight isolated generated-fixture
+checks verify persistence, export/invalidation, completeness checks, media
+ranges, and the parent evidence boundary. Browser checks on actual P1 material
+left every human observation blank. Run `stringtrace_ml.p1_review_server` as
+described in the data workflow.
+
+No CPU model training or GPU run has started. Manual alignment and
+completeness review, session/derivation evidence, final connected-component
+partition admission, and the minimum P2 target population remain incomplete.
+After data admission, the CPU recipe must be frozen before determinism,
+overfit, and low-cost quality checks. The actual data-stage decision is in
+`pitch-completion-v2-result.md`; reproducible commands are in
+`pitch-completion-v2-data-workflow.md`. The evidence matrix is in
+`pitch-completion-v2-license-and-data-feasibility.md`; the not-yet-frozen
+contract is in `pitch-completion-v2-preregistration-draft.md`.
+
+CPU/GPU training is now user-authorized. Actual runtime checks verify CPU and
+Apple MPS tensor allocation with 8 logical CPUs and 16 GiB memory; CUDA is
+unavailable. Training remains blocked by the empty human-review records,
+unadmitted session/derivation evidence, isolated P2 target population, and
+unfrozen partition/CPU recipe. P2 has 1,486 range-valid reference notes over
+eight underlying recordings and 16 bound views; these are not a verified
+missing-pitch population. The existing `train_pitch_completion` remains the
+closed v1 trainer; no v2 model has been implemented or trained. Ten new
+preflight checks pass. See `training-start-preflight.json` in v2 gate evidence.

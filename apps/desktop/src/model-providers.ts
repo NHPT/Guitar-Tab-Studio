@@ -230,7 +230,7 @@ export class DesktopTranscriptionManager {
         ? {
             variant: 'small' as const,
             reason:
-              '当前 Worker 未包含 MR-MT3 复核组件，自动使用完整可用的 Small 组合',
+              '当前 Worker 未包含 MT3 研究复核组件，自动使用完整可用的 Small 组合',
           }
         : hardwareRecommendation
     const preference = this.effectivePreference()
@@ -312,7 +312,7 @@ export class DesktopTranscriptionManager {
         },
         {
           id: 'mr-mt3',
-          label: 'MR-MT3',
+          label: 'MT3（研究）',
           role: 'event-verification',
           selected:
             preference.providerId === 'muscriptor' &&

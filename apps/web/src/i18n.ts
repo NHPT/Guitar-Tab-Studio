@@ -135,6 +135,8 @@ const english: Record<string, string> = {
   '等待音符': 'Waiting for note',
   '调音器已停止': 'Tuner stopped',
   '音准准确': 'In tune',
+  '保持稳定': 'Hold steady',
+  '已调准': 'Tuned',
   '偏低': 'Flat',
   '偏高': 'Sharp',
   '自动识别': 'Auto detect',

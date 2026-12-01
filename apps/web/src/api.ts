@@ -40,6 +40,11 @@ import type {
   ReviewDraft,
   ReviewLayerStatus,
   ReviewSummary,
+  SealedEvaluationLayer,
+  SealedEvaluationStatus,
+  SealedReviewDocument,
+  SealedReviewDraft,
+  SealedReviewSummary,
   StudioProject,
   TrainingRecipe,
 } from './types'
@@ -281,6 +286,114 @@ export function reopenReview(
       body: JSON.stringify({ reason }),
     },
   )
+}
+
+export function fetchSealedEvaluationStatus(): Promise<SealedEvaluationStatus> {
+  return jsonRequest('/api/admin/sealed-evaluation')
+}
+
+export function fetchSealedReviews(
+  layer: SealedEvaluationLayer,
+): Promise<SealedReviewSummary[]> {
+  return jsonRequest<{ reviews: SealedReviewSummary[] }>(
+    `/api/admin/sealed-evaluation/reviews?${new URLSearchParams({
+      layer,
+    }).toString()}`,
+  ).then((response) => response.reviews)
+}
+
+export function fetchSealedReview(
+  layer: SealedEvaluationLayer,
+  blindId: string,
+): Promise<SealedReviewDocument> {
+  return jsonRequest(
+    `/api/admin/sealed-evaluation/reviews/${layer}/${encodeURIComponent(
+      blindId,
+    )}`,
+  )
+}
+
+function sealedReviewAction(
+  layer: SealedEvaluationLayer,
+  blindId: string,
+  action: string,
+  body: unknown,
+  method: 'PUT' | 'POST' = 'POST',
+): Promise<SealedReviewDocument> {
+  const suffix = action ? `/${action}` : ''
+  return jsonRequest(
+    `/api/admin/sealed-evaluation/reviews/${layer}/${encodeURIComponent(
+      blindId,
+    )}${suffix}`,
+    {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  )
+}
+
+export function saveSealedReview(
+  layer: SealedEvaluationLayer,
+  blindId: string,
+  draft: SealedReviewDraft,
+): Promise<SealedReviewDocument> {
+  return sealedReviewAction(layer, blindId, '', draft, 'PUT')
+}
+
+export function approveSealedReview(
+  layer: Exclude<SealedEvaluationLayer, 'c'>,
+  blindId: string,
+  draft: SealedReviewDraft,
+): Promise<SealedReviewDocument> {
+  return sealedReviewAction(layer, blindId, 'approve', draft)
+}
+
+export function submitSealedPhysicalReview(
+  blindId: string,
+  draft: SealedReviewDraft,
+): Promise<SealedReviewDocument> {
+  return sealedReviewAction('c', blindId, 'submit', draft)
+}
+
+export function verifySealedPhysicalReview(
+  blindId: string,
+  expectedRevision: number,
+): Promise<SealedReviewDocument> {
+  return sealedReviewAction('c', blindId, 'verify', { expectedRevision })
+}
+
+export function adjudicateSealedPhysicalReview(
+  blindId: string,
+  expectedRevision: number,
+): Promise<SealedReviewDocument> {
+  return sealedReviewAction('c', blindId, 'adjudicate', {
+    expectedRevision,
+  })
+}
+
+export function rejectSealedReview(
+  layer: SealedEvaluationLayer,
+  blindId: string,
+  expectedRevision: number,
+  reason: string,
+): Promise<SealedReviewDocument> {
+  return sealedReviewAction(layer, blindId, 'reject', {
+    expectedRevision,
+    reason,
+  })
+}
+
+export function reopenSealedReferenceReview(
+  layer: SealedEvaluationLayer,
+  blindId: string,
+  expectedRevision: number,
+  reason: string,
+): Promise<SealedReviewDocument> {
+  return sealedReviewAction(layer, blindId, 'reopen', {
+    expectedRevision,
+    reason,
+  })
 }
 
 function beatReviewApiPath(path: string, reviewer: string): string {

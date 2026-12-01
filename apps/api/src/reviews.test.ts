@@ -9,6 +9,7 @@ import {
   listReviews,
   reopenReview,
   reviewContentDigest,
+  reviewQueueConfig,
   saveReviewDraft,
 } from './reviews.js'
 import type { ReviewPackage } from './reviews.js'
@@ -121,6 +122,22 @@ test('lists and reads only allowlisted review packages', () => {
       /审核音频哈希不匹配/,
     )
   })
+})
+
+test('maps independent reviews to an isolated queue and media path', () => {
+  const root = resolve(process.cwd(), 'data', 'training', 'reviews')
+  assert.deepEqual(reviewQueueConfig(undefined, root), {
+    root,
+    mediaPrefix: '/media/training/reviews',
+  })
+  assert.deepEqual(reviewQueueConfig('independent', root), {
+    root: resolve(root, 'deferred-independent'),
+    mediaPrefix: '/media/training/reviews/independent',
+  })
+  assert.throws(
+    () => reviewQueueConfig('../independent', root),
+    /审核队列无效/,
+  )
 })
 
 test('isolates residual-onset review packages and media paths', () => {

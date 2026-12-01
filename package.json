@@ -29,6 +29,7 @@
     "sealed:gate": "PYTHONPATH=services/worker .venv/bin/python services/sealed_gate/gate.py",
     "score:evaluate": "PYTHONPATH=services/worker .venv/bin/python -m stringtrace_ml.evaluate_worker",
     "score:gate": "PYTHONPATH=services/worker .venv/bin/python -m stringtrace_ml.score_gate",
+    "tuner:evaluate": "npm run build -w @gts/core && node scripts/evaluate-tuner-detector.mjs",
     "beat:gold": "PYTHONPATH=services/worker .venv/bin/python -m stringtrace_ml.beat_reference",
     "beat:pilot": ".venv/bin/python scripts/prepare-beat-pilot.py",
     "beat:structure:regression": "PYTHONPATH=services/worker .venv/bin/python scripts/evaluate-beat-structure-regression.py",

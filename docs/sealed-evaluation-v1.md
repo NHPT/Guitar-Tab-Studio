@@ -2,8 +2,9 @@
 
 Status: prior-data exclusion, expanded internet discovery, private blind
 selection, controlled asset acquisition and machine-generated Layer B
-lattices are implemented. Human reference review and the layer-aware evaluator
-are not complete. No selected or acquired record counts as admitted until
+lattices are implemented. The authenticated three-layer review workflow and
+aggregate-only layer-aware evaluator are implemented; human reviews have not
+yet been completed. No selected or acquired record counts as admitted until
 item-level rights, content, identity, reference and isolation audits pass.
 
 ## Current commitments
@@ -174,6 +175,14 @@ complete at 100 Layer A audio assets and 100 Layer B score assets. The lattice
 is complete at 100 scores, 106 MIDI members and 51,414 events, including 126
 events with no standard-tuning position in the declared 0-24 fret range. Its
 output remains machine-generated and unreviewed.
+
+`apps/api/src/sealed-evaluation.ts` implements revision-locked Layer A/B/C
+review records and atomically exports the approved-reference hash chain.
+Layer C requires three distinct actors for primary review, independent review
+and adjudication. `services/sealed_gate/layered_evaluator.py` computes only
+aggregate onset, pitch, set-valued position and exact-TAB metrics. Detailed
+workflow and prediction schemas are defined in
+`docs/sealed-evaluation-review-workflow.md`.
 
 Before the corpus can be sealed, Layer A still needs independent onset/pitch
 references, Layer B lattices need score and tuning review, and Layer C needs

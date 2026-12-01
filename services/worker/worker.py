@@ -61,6 +61,8 @@ NOISE2FRET_MODEL_SHA256 = (
 MR_MT3_MODEL_URL = (
     "https://huggingface.co/gudgud1014/MR-MT3/resolve/main/mt3.pth"
 )
+# Compatibility provider ID only. This artifact is the official MT3 checkpoint,
+# not an MR-MT3 memory-retaining checkpoint.
 MR_MT3_MODEL_SHA256 = (
     "b8a3807ed265059abd25ad7f68142c06c35e8f6144dcaa45bd55946a3745398f"
 )
@@ -682,7 +684,13 @@ def prepare_mr_mt3_model() -> Path:
                     "version": "1.0.0",
                     "sizeBytes": destination.stat().st_size,
                     "sha256": MR_MT3_MODEL_SHA256,
-                    "license": "MIT",
+                    "artifact": "official-mt3-checkpoint",
+                    "declaredRepositoryLicense": "MIT",
+                    "trainingDataLicenseStatus": (
+                        "contains-noncommercial-datasets"
+                    ),
+                    "usage": "research-only",
+                    "commercialUse": False,
                 },
                 indent=2,
             )
@@ -692,19 +700,19 @@ def prepare_mr_mt3_model() -> Path:
         return destination
     root.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".pth.part")
-    emit_model_progress(89, "正在下载 MR-MT3 复核模型")
+    emit_model_progress(89, "正在下载 MT3 研究复核模型")
     _download_with_resume(
         MR_MT3_MODEL_URL,
         temporary,
         MR_MT3_MODEL_BYTES,
-        "MR-MT3 权重",
+        "MT3 官方研究权重",
         89,
         97,
     )
-    emit_model_progress(98, "正在验证 MR-MT3 复核模型")
+    emit_model_progress(98, "正在验证 MT3 研究复核模型")
     if _sha256(temporary) != MR_MT3_MODEL_SHA256:
         temporary.unlink(missing_ok=True)
-        raise RuntimeError("MR-MT3 权重校验失败")
+        raise RuntimeError("MT3 研究权重校验失败")
     os.chmod(temporary, 0o600)
     os.replace(temporary, destination)
     manifest.write_text(
@@ -715,7 +723,13 @@ def prepare_mr_mt3_model() -> Path:
                 "version": "1.0.0",
                 "sizeBytes": destination.stat().st_size,
                 "sha256": MR_MT3_MODEL_SHA256,
-                "license": "MIT",
+                "artifact": "official-mt3-checkpoint",
+                "declaredRepositoryLicense": "MIT",
+                "trainingDataLicenseStatus": (
+                    "contains-noncommercial-datasets"
+                ),
+                "usage": "research-only",
+                "commercialUse": False,
             },
             indent=2,
         )
@@ -4791,7 +4805,7 @@ def transcribe_guitar(
                     emit_progress(
                         81.5,
                         "transcribing",
-                        "正在运行 MR-MT3 复核",
+                        "正在运行 MT3 研究复核",
                     )
                     verification, verification_dropped = transcribe_mr_mt3(
                         path,
@@ -4805,7 +4819,7 @@ def transcribe_guitar(
                     verification_used = True
                 except Exception:
                     verification_warning = (
-                        "MR-MT3 复核模型运行失败，已使用 MuScriptor "
+                        "MT3 研究复核模型运行失败，已使用 MuScriptor "
                         "与 Basic Pitch 结果继续"
                     )
             position_warning = None
