@@ -2510,6 +2510,10 @@ function App({ application = studioApplication }: AppProps) {
   const tempoMultiplierWarning = project.warnings.find((warning) =>
     warning.startsWith('Beat tempo multiplier is ambiguous'),
   )
+  const hasManualRevision = revisions.some(
+    (revision) =>
+      revision.kind === 'manual' || revision.kind === 'arrangement',
+  )
 
   return (
     <div
@@ -2768,7 +2772,7 @@ function App({ application = studioApplication }: AppProps) {
             ) : null}
           </div>
           <button
-            className="icon-button"
+            className="icon-button print-export-button"
             type="button"
             aria-label={t('打印或导出 PDF')}
             title={t('打印或导出 PDF')}
@@ -3138,6 +3142,17 @@ function App({ application = studioApplication }: AppProps) {
             ) : null}
           </div>
         </section>
+        <div className="project-draft-status" role="note">
+          <CircleAlert aria-hidden="true" />
+          <span>
+            <strong>{t('实验性初稿')}</strong>
+            <small>
+              {hasManualRevision
+                ? t('已含人工修订，仍未通过独立准确性验证；导出和分享前请继续按听感核对。')
+                : t('自动生成内容尚未通过独立准确性验证，可能包含错音、错弦、错拍或错误技法；请人工校对后再用于练习、导出或分享。')}
+            </small>
+          </span>
+        </div>
         {tempoMultiplierWarning ? (
           <div
             className="project-timing-warning"
@@ -3853,11 +3868,6 @@ function App({ application = studioApplication }: AppProps) {
         />
 
         <section className="tab-workspace">
-          {project.analysisMode === 'demo' ? (
-            <p className="score-review-status" role="note">
-              {t('当前为音频分析候选谱，整首逐音准确性尚未通过独立验证。')}
-            </p>
-          ) : null}
           <header className="section-heading">
             <div>
               <span className="eyebrow">
@@ -4541,6 +4551,15 @@ function App({ application = studioApplication }: AppProps) {
                 <X aria-hidden="true" />
               </button>
             </header>
+            <div className="import-draft-note" role="note">
+              <CircleAlert aria-hidden="true" />
+              <span>
+                <strong>{t('生成实验性初稿')}</strong>
+                <small>
+                  {t('自动结果可能有错音、错弦和错拍，请在用于练习或分享前人工校对。')}
+                </small>
+              </span>
+            </div>
             {protectedImport ? (
               <div className="protected-media-consent">
                 <CircleAlert aria-hidden="true" />

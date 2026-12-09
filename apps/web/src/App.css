@@ -622,6 +622,45 @@ button {
   font-weight: 650;
 }
 
+.project-draft-status {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -8px 0 16px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--warning);
+  color: var(--text);
+  background: color-mix(in srgb, var(--warning) 9%, var(--surface));
+}
+
+.project-draft-status > svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  color: var(--warning);
+}
+
+.project-draft-status > span,
+.import-draft-note > span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.project-draft-status strong,
+.import-draft-note strong {
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.project-draft-status small,
+.import-draft-note small {
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 15px;
+}
+
 .project-timing-warning {
   min-height: 44px;
   display: flex;
@@ -1827,13 +1866,6 @@ button {
 .live-note-strip small {
   color: var(--text-muted);
   font-size: 8px;
-}
-
-.score-review-status {
-  margin: 12px 0 0;
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.5;
 }
 
 .transport {
@@ -5467,6 +5499,23 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 12px 18px 22px;
 }
 
+.import-draft-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  background: color-mix(in srgb, var(--warning) 7%, var(--surface));
+}
+
+.import-draft-note > svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  color: var(--warning);
+}
+
 .link-import > label {
   display: grid;
   gap: 7px;
@@ -5966,6 +6015,10 @@ input[type="range"]::-webkit-slider-thumb {
 
   .header-actions > .icon-button {
     display: none;
+  }
+
+  .header-actions > .print-export-button {
+    display: grid;
   }
 
   .header-actions > .header-menu {

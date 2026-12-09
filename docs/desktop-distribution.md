@@ -128,8 +128,10 @@ active package cannot be removed.
   notarization credentials supplied through the CI secret store.
 - Windows release builds use an Authenticode certificate supplied through the
   CI secret store.
-- Unsigned CI directory builds are smoke-test artifacts only and are never
-  published as end-user releases.
+- Unsigned directory builds remain smoke-test artifacts. The initial MVP
+  installer may be published unsigned only when the Release Notes explicitly
+  disclose Gatekeeper and SmartScreen warnings and the release includes
+  checksums; signed installers replace it when credentials are available.
 - Update metadata is fetched over HTTPS by `electron-updater`; automatic
   download is disabled until the user accepts the offered version.
 - Application rollback uses the previous signed installer. Model rollback is

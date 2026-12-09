@@ -23,6 +23,15 @@ const projectIds = [
   'a1028519-3b28-4160-bbdb-d0f94871b2ee',
   'c2442ea5-5a8c-4e64-94b4-509b20fb3b8c',
 ]
+const builtinMediaRoot = resolve(repositoryRoot, 'apps/api/assets')
+const fallbackMediaByRole = {
+  vocals: resolve(builtinMediaRoot, 'internationale-vocals.m4a'),
+  guitar: resolve(builtinMediaRoot, 'internationale-guitar.m4a'),
+  bass: resolve(builtinMediaRoot, 'internationale-bass.m4a'),
+  drums: resolve(builtinMediaRoot, 'internationale-drums.m4a'),
+  piano: resolve(builtinMediaRoot, 'internationale-piano.m4a'),
+  other: resolve(builtinMediaRoot, 'internationale-other.m4a'),
+}
 
 rmSync(runtimeRoot, { force: true, recursive: true })
 
@@ -31,7 +40,7 @@ const runtimeJobRoot = resolve(runtimeRoot, 'jobs')
 mkdirSync(runtimeProjectRoot, { recursive: true })
 mkdirSync(runtimeJobRoot, { recursive: true })
 
-const jobIds = new Set()
+const jobMedia = new Map()
 for (const projectId of projectIds) {
   const source = resolve(sourceRoot, 'state/projects', `${projectId}.json`)
   if (!existsSync(source)) {
@@ -43,20 +52,36 @@ for (const projectId of projectIds) {
   }
   copyFileSync(source, resolve(runtimeProjectRoot, `${projectId}.json`))
   for (const track of project.tracks ?? []) {
-    const match = track.url?.match(/^\/media\/jobs\/([^/]+)\//u)
-    if (match) jobIds.add(match[1])
+    const match = track.url?.match(
+      /^\/media\/jobs\/([^/]+)\/media\/([^?]+)(?:\?.*)?$/u,
+    )
+    if (!match) continue
+    const [, jobId, filename] = match
+    const filenames = jobMedia.get(jobId) ?? new Set()
+    filenames.add(filename)
+    jobMedia.set(jobId, filenames)
   }
 }
 
-for (const jobId of [...jobIds].sort()) {
+for (const [jobId, filenames] of [...jobMedia.entries()].sort()) {
   const source = resolve(sourceRoot, 'jobs', jobId)
-  if (!existsSync(source)) {
-    throw new Error(`Missing Playwright media fixture: ${jobId}`)
-  }
   const target = resolve(runtimeJobRoot, jobId)
-  symlinkSync(relative(dirname(target), source), target, 'dir')
+  if (existsSync(source)) {
+    symlinkSync(relative(dirname(target), source), target, 'dir')
+    continue
+  }
+
+  const mediaRoot = resolve(target, 'media')
+  mkdirSync(mediaRoot, { recursive: true })
+  for (const filename of [...filenames].sort()) {
+    const role = Object.keys(fallbackMediaByRole).find((candidate) =>
+      filename.startsWith(candidate),
+    ) ?? 'other'
+    const fallback = fallbackMediaByRole[role]
+    symlinkSync(relative(mediaRoot, fallback), resolve(mediaRoot, filename))
+  }
 }
 
 console.log(
-  `Prepared ${projectIds.length} Playwright projects and ${jobIds.size} media jobs.`,
+  `Prepared ${projectIds.length} Playwright projects and ${jobMedia.size} media jobs.`,
 )

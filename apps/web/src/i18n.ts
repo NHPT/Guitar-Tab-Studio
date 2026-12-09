@@ -49,6 +49,11 @@ const english: Record<string, string> = {
   '修订历史': 'Revision history',
   '恢复项目修订': 'Restore project revision',
   '保存修订': 'Save revision',
+  '实验性初稿': 'Experimental draft',
+  '已含人工修订，仍未通过独立准确性验证；导出和分享前请继续按听感核对。':
+    'Manual edits are included, but independent accuracy validation is still pending. Check by ear before exporting or sharing.',
+  '自动生成内容尚未通过独立准确性验证，可能包含错音、错弦、错拍或错误技法；请人工校对后再用于练习、导出或分享。':
+    'Generated content has not passed independent accuracy validation and may contain wrong notes, strings, timing, or techniques. Review it before practice, export, or sharing.',
   '回到开始': 'Back to start',
   '取消预备': 'Cancel count-in',
   '暂停': 'Pause',
@@ -170,8 +175,6 @@ const english: Record<string, string> = {
   '轮指': 'Tremolo',
   '拨弦': 'Picking',
   '综合': 'Mixed',
-  '当前为音频分析候选谱，整首逐音准确性尚未通过独立验证。':
-    'This is an audio-analysis candidate score. Note-level accuracy has not passed independent validation.',
   '和弦 · 节奏 · 六线谱 · 技法为实验性建议':
     'Chords, rhythm, TAB, and techniques are experimental suggestions',
   '吉他谱': 'Guitar',
@@ -211,6 +214,9 @@ const english: Record<string, string> = {
   '独奏': 'Solo',
   '音量': 'Volume',
   '新建分析任务': 'New analysis task',
+  '生成实验性初稿': 'Creates an experimental draft',
+  '自动结果可能有错音、错弦和错拍，请在用于练习或分享前人工校对。':
+    'Automatic results may contain wrong notes, strings, or timing. Review them before practice or sharing.',
   '受保护媒体': 'Protected media',
   '版权与处理确认': 'Copyright and processing confirmation',
   '用途限制': 'Usage',

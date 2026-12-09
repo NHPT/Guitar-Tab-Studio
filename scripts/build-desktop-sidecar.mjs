@@ -10,6 +10,7 @@ import {
   mkdirSync,
   realpathSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -73,19 +74,10 @@ if (result.status !== 0) {
   throw new Error(`PyInstaller failed with exit code ${result.status ?? 1}`)
 }
 
-mkdirSync(outputRoot, { recursive: true })
-for (const name of readdirSync(outputRoot)) {
-  if (name !== 'README.md') {
-    rmSync(resolve(outputRoot, name), { recursive: true, force: true })
-  }
-}
-
 const frozenRoot = resolve(buildRoot, 'dist/guitar-tab-worker')
-for (const name of readdirSync(frozenRoot)) {
-  cpSync(resolve(frozenRoot, name), resolve(outputRoot, name), {
-    recursive: true,
-  })
-}
+rmSync(outputRoot, { recursive: true, force: true })
+mkdirSync(dirname(outputRoot), { recursive: true })
+renameSync(frozenRoot, outputRoot)
 
 function materializeSymlinks(root) {
   for (const name of readdirSync(root)) {

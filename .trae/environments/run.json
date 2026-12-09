@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "defaultActionId": "desktop-preview",
+  "actions": [
+    {
+      "id": "desktop-preview",
+      "name": "Desktop Preview",
+      "command": "node scripts/launch-desktop-preview.mjs",
+      "cwd": ".",
+      "background": false,
+      "source": "agent",
+      "readiness": {
+        "outputPatterns": [
+          "Started Guitar Tab Studio"
+        ],
+        "timeoutMs": 30000
+      },
+      "open": {
+        "type": "terminal"
+      }
+    }
+  ]
+}

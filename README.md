@@ -1,10 +1,83 @@
-# Guitar Tab Studio
+<p align="center">
+  <img src="apps/desktop/build-resources/icon.png" width="96" alt="Guitar Tab Studio 应用图标">
+</p>
 
-面向吉他、贝斯等弦乐学习者的 AI 扒谱与分轨练习工作台。
+<h1 align="center">Guitar Tab Studio</h1>
 
-## 当前版本
+<p align="center">
+  面向吉他、贝斯等弦乐学习者的 AI 扒谱、校对与分轨练习工作台
+</p>
 
-`v0.1.0-preview.17` 提供：
+## 第一版定位
+
+当前版本为 `v0.1.0`。第一版在 MVP 闭环完成后发布，不等待模型达到最终准确率：
+用户可以导入歌曲或曲谱，获得明确标记为实验性的初稿，并完成校对、播放、练习、
+保存和导出。识别能力会在第一版发布后持续改进。
+
+**当前状态：MVP 已完成，具备进入第一版发布流程的条件。**
+
+本机已验证 macOS Apple Silicon 制品；正式发布工作流会在独立的 macOS 与 Windows
+环境中同时构建并校验 DMG、NSIS EXE 和两平台 ZIP，第一版可随同一 Release
+发布 macOS Apple Silicon 与 Windows x64 制品。
+
+> [!IMPORTANT]
+> 自动生成的和弦、节奏、六线谱和技法不是准确成品。应用会持续显示“实验性初稿”，
+> 用户应结合原音人工校对。完整验收口径见
+> [MVP 验收基线](docs/mvp-acceptance.md)。
+
+## 界面预览
+
+### 曲谱工作台
+
+歌曲结构、实验性状态、播放练习、连续六线谱和分轨混音集中在同一工作区。
+
+![Guitar Tab Studio 曲谱工作台，显示实验性初稿、播放控制和连续六线谱](docs/images/app-workspace.png)
+
+### 逐音校对
+
+点选谱面音符后打开局部检查器，直接查看置信度并修正弦、品位和演奏技法。
+
+![Guitar Tab Studio 单音校对检查器，显示置信度、弦品和技法编辑](docs/images/app-correction.png)
+
+### 多来源导入
+
+桌面版支持本地音视频、图片/PDF、公开链接及音乐客户端下载目录；导入前明确说明结果
+属于实验性初稿。
+
+![Guitar Tab Studio 导入歌曲窗口，包含本地上传、图片 PDF 和在线链接入口](docs/images/app-import.png)
+
+### 独立节拍器与鼓机
+
+无需加载歌曲即可设置 BPM、拍号、节奏型和鼓组音色；鼓机提供可编辑的 16 步声部网格。
+
+![Guitar Tab Studio 独立鼓机，显示速度、拍号、节奏型和步进声部](docs/images/app-practice.png)
+
+### 调音器与实时记谱
+
+调音器持续显示音高、音分偏差和声音轨迹；实时记谱从麦克风记录单音演奏，并保持为
+独立实验结果，不覆盖已经校对的项目曲谱。
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>多乐器调音器</strong><br>
+      <img src="docs/images/app-tuner.png" alt="Guitar Tab Studio 调音器，显示音分刻度、声音轨迹和吉他目标弦">
+    </td>
+    <td width="50%">
+      <strong>实时六线谱</strong><br>
+      <img src="docs/images/app-live-transcription.png" alt="Guitar Tab Studio 实时记谱工作区，显示六弦时间网格和音频输入状态">
+    </td>
+  </tr>
+</table>
+
+### 六路分轨混音
+
+人声、吉他、贝斯、鼓组、键盘和其他乐器可分别静音、独奏和调整音量，练习时不需要
+离开曲谱。
+
+![Guitar Tab Studio 分轨混音区，显示六路独立音轨及静音独奏音量控制](docs/images/app-mixer.png)
+
+## 第一版能力
 
 - 本地音频/视频上传与异步分析任务。
 - 图片或 PDF 吉他谱导入：PDF 在客户端逐页解析，服务端识别六线谱、小节、
@@ -99,8 +172,15 @@ POST /api/runtime/storage-cleanup/run
 
 ## 推理 Worker
 
-当前项目已在 `.venv` 中配置 Apple Silicon Python 3.10、Demucs、Basic Pitch
-和 yt-dlp，并通过 `ffmpeg-static` 提供项目内 FFmpeg。API 会自动探测该环境。
+开发 Worker 需要 Python `>=3.10,<3.12`。项目通过 `.venv` 使用 Demucs、
+Basic Pitch 和 yt-dlp，并通过 `ffmpeg-static` 提供 FFmpeg：
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -e 'services/worker[dev,desktop]'
+```
+
+API 会自动探测该环境。
 
 ```bash
 ./.venv/bin/guitar-tab-worker \
@@ -409,6 +489,7 @@ local package rebuilds reuse OAuth settings and downloaded model weights.
 
 ## 文档
 
+- [MVP 验收基线](docs/mvp-acceptance.md)
 - [产品范围](docs/product-scope.md)
 - [产品与平台路线图](docs/product-roadmap.md)
 - [社区标注与开放训练路线图](docs/community-ml-roadmap.md)
