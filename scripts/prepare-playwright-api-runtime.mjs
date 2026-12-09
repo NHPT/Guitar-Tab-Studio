@@ -10,7 +10,10 @@ import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const sourceRoot = resolve(repositoryRoot, 'apps/api/data')
+const sourceRoot = resolve(
+  repositoryRoot,
+  process.env.GTS_PLAYWRIGHT_FIXTURE_ROOT ?? 'apps/api/data',
+)
 const runtimeRoot = resolve(
   repositoryRoot,
   'apps/api/.cache/playwright-api-runtime',
@@ -41,16 +44,16 @@ mkdirSync(runtimeProjectRoot, { recursive: true })
 mkdirSync(runtimeJobRoot, { recursive: true })
 
 const jobMedia = new Map()
+let preparedProjectCount = 0
 for (const projectId of projectIds) {
   const source = resolve(sourceRoot, 'state/projects', `${projectId}.json`)
-  if (!existsSync(source)) {
-    throw new Error(`Missing Playwright project fixture: ${projectId}`)
-  }
+  if (!existsSync(source)) continue
   const project = JSON.parse(readFileSync(source, 'utf8'))
   if (project.id !== projectId) {
     throw new Error(`Playwright project fixture ID mismatch: ${projectId}`)
   }
   copyFileSync(source, resolve(runtimeProjectRoot, `${projectId}.json`))
+  preparedProjectCount += 1
   for (const track of project.tracks ?? []) {
     const match = track.url?.match(
       /^\/media\/jobs\/([^/]+)\/media\/([^?]+)(?:\?.*)?$/u,
@@ -83,5 +86,5 @@ for (const [jobId, filenames] of [...jobMedia.entries()].sort()) {
 }
 
 console.log(
-  `Prepared ${projectIds.length} Playwright projects and ${jobMedia.size} media jobs.`,
+  `Prepared ${preparedProjectCount} Playwright projects and ${jobMedia.size} media jobs.`,
 )
